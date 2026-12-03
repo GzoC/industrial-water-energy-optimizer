@@ -1,0 +1,15 @@
+# Estado de construcción R01
+
+## A · Inspección del 3 de diciembre de 2026
+
+La carpeta de entrega contenía únicamente un Git sin commits en `master`, sin remotos ni archivos de usuario. Se importó el historial de `GzoC/time_series_forecast_analysis` desde su rama principal en `f70ee12609ba8a1be1e4deb537687e3b221dc7ed`. No había archivos AGENTS.md en el checkout. El nuevo repositorio privado es `GzoC/industrial-water-energy-optimizer`, rama `main`. Se conserva la licencia MIT.
+
+El paquete expone el estudio UCI diario y el despacho sintético de cinco cargas. El tercer estudio vive en `energy_forecast.water`. Comparte CLI y navegación. La demanda de agua, la carga base y la tarifa tienen procedencia sintética propia.
+
+Windows, Python 3.14.5, instalación desde el lock. Ruff y formato originales correctos. La CLI de despacho reprodujo USD 120,08. El informe histórico y pytest se iniciaron antes de modificar el paquete. Los resultados locales temporales quedan en `var/baseline`.
+
+## Contratos y entregas
+
+La configuración versionada define magnitudes con unidades y dos bombas. Cada transición parte de un estado UTC con volumen, duración e historia de maniobras. Las series anunciadas pertenecen al planificador. El simulador recibe por separado la realización. Cada plan económico requiere una reconstrucción independiente de todo el recorrido. Se conserva el resultado bruto del solver.
+
+Orden de trabajo: núcleo determinista y W01–W08, predicción y control cerrado, CLI e interfaz, benchmark y evidencia. Para reanudar, revisar este registro y `git status --short --branch`. Primera puerta: `uv run --no-sync pytest tests/water`.
