@@ -1,6 +1,18 @@
-# Pronóstico y planificación de energía industrial
+# Optimizador industrial de agua y energía
 
 [English](README.md) · Español
+
+El estudio de agua pronostica demanda sintética y programa dos bombas para abastecer un estanque. Puedes seguir cada decisión de 15 minutos, revisar el balance de masa y comparar costos después de reponer el inventario. El mismo paquete conserva el pronóstico diario UCI y el planificador de cargas flexibles.
+
+```sh
+uv sync --locked --extra dev --extra water
+uv run --no-sync energy-forecast water demo --output reports/water-demo
+uv run --no-sync energy-forecast dashboard
+```
+
+Abre **Agua y energía · Simulación** para explorar el plan, cambiar perturbaciones y descargar resultados. El benchmark extendido comprueba tres semillas con días de prueba fijados de antemano. [Resultados medidos y archivos de ejecución](docs/water/evidence/OUTCOMES.md) · [Guía técnica y guion de demostración](docs/water/GUIDE.md) · [Matriz de aceptación](docs/water/REQUIREMENTS.md).
+
+## Estudio histórico de energía
 
 **Planificar el consumo diario de una acería con siete días de anticipación y medir cuánto confiar en esa previsión.**
 

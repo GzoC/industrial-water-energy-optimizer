@@ -1,8 +1,18 @@
-# Industrial Energy Forecasting and Constrained Scheduling
+# Industrial Water & Energy Optimizer
 
 English · [Español](README.es.md)
 
 Author: [Gonzalo Cisterna Salinas (GzoC)](https://github.com/GzoC).
+
+The new water study forecasts synthetic demand, plans two pumps with SciPy/HiGHS, and checks every schedule against tank inventory, electrical capacity and switching history. A rolling simulation executes one 15-minute action at a time. The historical UCI study and the flexible-load scheduler remain available below.
+
+```sh
+uv sync --locked --extra dev --extra water
+uv run --no-sync energy-forecast water demo --output reports/water-demo
+uv run --no-sync energy-forecast dashboard
+```
+
+Choose **Agua y energía · Simulación** for the 24-hour pump plan and four-hour operating example. The benchmark evaluates three predetermined days per seed. Savings are reported only when service, constraints and terminal inventories permit comparison. [Measured results and complete runs](docs/water/evidence/OUTCOMES.md) · [Method, CLI and interview guide](docs/water/GUIDE.md) · [Acceptance matrix](docs/water/REQUIREMENTS.md).
 
 For energy and OT/IT engineers: a chronological daily consumption study plus a separate, explicitly synthetic flexible-load scheduling exercise. The historical study uses UCI steel-industry data from 2018. It is not a live plant forecast; the scheduling scenario is not an observed hourly profile of that plant.
 

@@ -29,3 +29,9 @@ Para reproducir: generar con energy-forecast water generate --seed 42 --output d
 ## D · Producto y verificación
 
 La tercera vista usa los mismos servicios de optimización y simulación que la CLI. Permite descargar el despacho, planes, métricas y un ZIP completo. Se añadieron perfiles por intervalo y arranques previos configurables, diagnóstico inviable, fixture de indisponibilidad, ejecución desde wheel en CI y copia de recuperación por episodio. La primera evaluación de las tres semillas finalizó. La evidencia de entrega se regenera desde este incremento. Siguiente comando: energy-forecast water benchmark --data var/final-data --output var/final-benchmark --mode extended.
+
+## Verificación y evidencia
+
+En Windows pasaron 67 pruebas (34 originales y 33 del módulo), Ruff y formato. uv build creó wheel y sdist. GitHub Actions verificó el software 95df356 en Ubuntu con Python 3.11 y 3.13, incluida la demo desde la rueda instalada fuera del checkout, más build y health check de Docker. [Ejecución de CI](https://github.com/GzoC/industrial-water-energy-optimizer/actions/runs/47121027891).
+
+Edge 158 comprobó el dashboard de 1440×1000 y 390×844, descarga CSV, cambio de configuración, invalidación de datos anteriores y estados nominal, degradado e inviable. [Capturas y comprobaciones](evidence/browser/). El informe [OUTCOMES](evidence/OUTCOMES.md) identifica cada ejecución publicada y sus archivos completos. El primer archivo extendido de entrega corresponde a seed 42. Se están incorporando las otras dos semillas de la misma ejecución.
