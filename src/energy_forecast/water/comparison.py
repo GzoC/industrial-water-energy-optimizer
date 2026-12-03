@@ -1,0 +1,157 @@
+"""Apply a common physical closure and gate all claims of savings."""
+
+from dataclasses import dataclass, field
+
+from .contracts import ForecastBundle, Interval, ObservedState, WaterScenario
+from .optimization import solve
+from .simulation import advance
+
+
+@dataclass
+class EpisodeResult:
+    policy: str
+    initial: ObservedState
+    state: ObservedState
+    dispatch: list[dict] = field(default_factory=list)
+    plans: list[dict] = field(default_factory=list)
+    events: list[dict] = field(default_factory=list)
+    blocked_steps: int = 0
+    closure: str = "pending"
+
+    def record(self, c, actual, proposal, action, mode, reason, phase="episode", **metadata):
+        from dataclasses import asdict
+
+        prior = self.state
+        self.state, flow = advance(c, prior, actual, action)
+        self.dispatch.append(
+            {
+                "time": prior.time.isoformat(),
+                "phase": phase,
+                "mode": mode,
+                "reason": reason,
+                "proposed": proposal,
+                "command": action,
+                "effective": self.state.on,
+                "initial_m3": prior.volume_m3,
+                "final_m3": self.state.volume_m3,
+                "price_usd_kwh": actual.price_usd_kwh,
+                "actual_demand_m3h": actual.demand_m3h,
+                "actual_base_kw": actual.base_kw,
+                "capacity_kw": actual.capacity_kw,
+                "loss_requested_m3": actual.loss_m3h * c.hours,
+                **asdict(flow),
+                **metadata,
+            }
+        )
+        for event in flow.events:
+            self.events.append({"time": prior.time.isoformat(), "event": event})
+        if reason != "accepted":
+            self.events.append({"time": prior.time.isoformat(), "event": reason, "mode": mode})
+
+    def summary(self, c: WaterScenario) -> dict:
+        rows = self.dispatch
+        totals = {
+            key: sum(row[key] for row in rows)
+            for key in (
+                "required_m3",
+                "served_m3",
+                "unmet_m3",
+                "overflow_m3",
+                "loss_m3",
+                "pumped_m3",
+                "pump_kwh",
+                "base_cost_usd",
+                "pump_cost_usd",
+                "start_penalty_usd",
+            )
+        }
+        total = totals["pump_cost_usd"] + totals["base_cost_usd"]
+        served = totals["served_m3"]
+        return dict(
+            totals,
+            policy=self.policy,
+            energy_cost_usd=total,
+            objective_usd=total + totals["start_penalty_usd"],
+            pump_kwh_per_served_m3=totals["pump_kwh"] / served if served else None,
+            usd_per_served_m3=total / served if served else None,
+            peak_site_kw=max((r["site_kw"] for r in rows), default=None),
+            starts=[sum(r["starts"][i] for r in rows) for i in range(2)],
+            duration_steps=len(rows),
+            blocked_steps=self.blocked_steps,
+            initial_m3=self.initial.volume_m3,
+            final_m3=self.state.volume_m3,
+            inventory_change_m3=self.state.volume_m3 - self.initial.volume_m3,
+            terminal_on=self.state.on,
+            closure=self.closure,
+            violations=sum(bool(r["events"]) for r in rows),
+            overrides=sum(r["proposed"] != r["effective"] for r in rows),
+            degraded_steps=sum(r["mode"] == "degraded" for r in rows),
+        )
+
+
+def close_episode(c: WaterScenario, episode: EpisodeResult, rows: tuple[Interval, ...]) -> None:
+    # All policies receive the same reserved, announced closure service profile and horizon.
+    s = episode.state
+    if not rows or rows[0].time != s.time or episode.blocked_steps:
+        episode.closure = "incomplete"
+        return
+    f = ForecastBundle(s.time, s.time, rows, "common-announced-closure")
+    result = solve(c, s, f, finish_off=True)
+    episode.closure = result.status
+    if result.valid:
+        for row, action in zip(rows, result.actions, strict=True):
+            episode.record(c, row, action, action, "simulation", "accepted", "closure")
+
+
+def compare(c: WaterScenario, left: EpisodeResult, right: EpisodeResult) -> dict:
+    a, b = left.summary(c), right.summary(c)
+    reasons = []
+    if (
+        left.initial != right.initial
+        or left.state.time != right.state.time
+        or a["duration_steps"] != b["duration_steps"]
+    ):
+        reasons.append("different_horizon_or_start")
+    if any(r["closure"] not in ("optimal", "feasible_limit", "fixture") for r in (a, b)):
+        reasons.append("incomplete_closure")
+    if any(
+        r["blocked_steps"]
+        or r["violations"]
+        or r["unmet_m3"] > c.volume_tol_m3
+        or r["overflow_m3"] > c.volume_tol_m3
+        for r in (a, b)
+    ):
+        reasons.append("service_or_constraints")
+    if (
+        any(
+            abs(r["final_m3"] - c.target_m3) > c.terminal_tolerance_m3 + c.volume_tol_m3
+            for r in (a, b)
+        )
+        or abs(a["final_m3"] - b["final_m3"]) > c.terminal_tolerance_m3 + c.volume_tol_m3
+        or a["terminal_on"] != b["terminal_on"]
+    ):
+        reasons.append("terminal_inventory_or_pumps")
+    inputs = (
+        "time",
+        "phase",
+        "required_m3",
+        "loss_requested_m3",
+        "price_usd_kwh",
+        "actual_base_kw",
+        "capacity_kw",
+    )
+    if any(
+        any(x[key] != y[key] for key in inputs)
+        for x, y in zip(left.dispatch, right.dispatch, strict=False)
+    ):
+        reasons.append("different_exogenous_inputs")
+    if abs(a["loss_m3"] - b["loss_m3"]) > c.volume_tol_m3:
+        reasons.append("different_losses")
+    return {
+        "reference": left.policy,
+        "candidate": right.policy,
+        "status": "not_comparable" if reasons else "comparable",
+        "reasons": reasons,
+        "raw_costs_usd": [a["energy_cost_usd"], b["energy_cost_usd"]],
+        "energy_saving_usd": None if reasons else a["energy_cost_usd"] - b["energy_cost_usd"],
+    }

@@ -13,3 +13,9 @@ Windows, Python 3.14.5, instalación desde el lock. Ruff y formato originales co
 La configuración versionada define magnitudes con unidades y dos bombas. Cada transición parte de un estado UTC con volumen, duración e historia de maniobras. Las series anunciadas pertenecen al planificador. El simulador recibe por separado la realización. Cada plan económico requiere una reconstrucción independiente de todo el recorrido. Se conserva el resultado bruto del solver.
 
 Orden de trabajo: núcleo determinista y W01–W08, predicción y control cerrado, CLI e interfaz, benchmark y evidencia. Para reanudar, revisar este registro y `git status --short --branch`. Primera puerta: `uv run --no-sync pytest tests/water`.
+
+## B · Núcleo determinista
+
+Baseline confirmado: 34 pruebas históricas y MAE UCI de 602,04 kWh/día. El nuevo núcleo supera 22 casos de pytest, incluidos W01–W08, reconstrucción económica y enumeración exhaustiva de dos pequeños escenarios. El fixture entregó 840 m³, terminó en 66 m³ y tuvo 12 y 3 arranques. En la primera ejecución del MILP de 96 pasos HiGHS informó óptimo, gap 0 y objetivo de USD 99,61305069. El depósito usa una coordenada equivalente de volumen acumulado bombeado que permite estrechar cotas a los múltiplos físicos de 10 m³ cuando los dos caudales son iguales.
+
+Siguiente entrega: pronóstico temporal, controlador, pruebas de calidad y evaluación comparada.

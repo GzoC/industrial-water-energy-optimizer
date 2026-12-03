@@ -10,6 +10,7 @@ readme = "README.md"
 license = "MIT"
 dependencies = ["numpy>=2,<2.5", "pandas>=2.2,<3", "statsmodels>=0.14,<0.15", "prophet>=1.1,<2", "streamlit>=1.50,<2", "altair>=6,<7"]
 [project.optional-dependencies]
+water = ["scipy>=1.13,<2", "scikit-learn>=1.6,<2", "tzdata>=2024.1"]
 dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
 [project.scripts]
 energy-forecast = "energy_forecast.cli:main"
