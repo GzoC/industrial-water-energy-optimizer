@@ -7,6 +7,9 @@ from pathlib import Path
 def main():
     parser = argparse.ArgumentParser(description="Daily industrial energy study")
     commands = parser.add_subparsers(dest="command", required=True)
+    from .water.cli import register
+
+    register(commands)
     study = commands.add_parser("run")
     study.add_argument("--data", type=Path, default=Path("data/raw/Steel_industry_data.csv"))
     study.add_argument("--output", type=Path, default=Path("reports"))
@@ -17,6 +20,10 @@ def main():
     dashboard = commands.add_parser("dashboard")
     dashboard.add_argument("--port", type=int, default=8504)
     args = parser.parse_args()
+    if args.command == "water":
+        from .water.cli import execute
+
+        raise SystemExit(execute(args))
     if args.command == "plan":
         import json
 

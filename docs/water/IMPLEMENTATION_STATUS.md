@@ -19,3 +19,9 @@ Orden de trabajo: núcleo determinista y W01–W08, predicción y control cerrad
 Baseline confirmado: 34 pruebas históricas y MAE UCI de 602,04 kWh/día. El nuevo núcleo supera 22 casos de pytest, incluidos W01–W08, reconstrucción económica y enumeración exhaustiva de dos pequeños escenarios. El fixture entregó 840 m³, terminó en 66 m³ y tuvo 12 y 3 arranques. En la primera ejecución del MILP de 96 pasos HiGHS informó óptimo, gap 0 y objetivo de USD 99,61305069. El depósito usa una coordenada equivalente de volumen acumulado bombeado que permite estrechar cotas a los múltiplos físicos de 10 m³ cuando los dos caudales son iguales.
 
 Siguiente entrega: pronóstico temporal, controlador, pruebas de calidad y evaluación comparada.
+
+## C · Predicción y operación temporal
+
+El generador produce 128 días incluidos ocho de calentamiento. Se entrenó Ridge directo y se comparó con las referencias diaria y semanal. Se implementaron calibración, bucle de 15 minutos, supervisor, caducidad, cierre físico y evaluación en días 1/10/20. Pasaron los nueve casos temporales nuevos: aislamiento del futuro, cortes, reserva, fallo de bomba, vigencia, idempotencia, anomalías, reproducibilidad y cambios de hora. La primera demo ejecutó un día determinista, el diagnóstico inviable y dos ventanas de cuatro horas. El benchmark extendido se lanzó desde el conjunto generado con seed 42 y está en verificación.
+
+Para reproducir: generar con energy-forecast water generate --seed 42 --output data/water-demo en un destino nuevo y ejecutar energy-forecast water benchmark --data data/water-demo --mode extended --output reports/water-benchmark. Cada salida lleva ID y manifiesto. Próxima puerta: UI, empaquetado, evidencia de las tres semillas y revisión final.

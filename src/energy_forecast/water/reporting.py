@@ -1,0 +1,281 @@
+"""Publish immutable run directories and content hashes."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import platform
+import subprocess
+import sys
+from dataclasses import asdict, is_dataclass
+from datetime import UTC, datetime
+from importlib.metadata import version
+from pathlib import Path
+from time import perf_counter
+from uuid import uuid4
+
+import numpy as np
+import pandas as pd
+
+from .comparison import EpisodeResult
+from .contracts import WaterScenario
+
+
+def json_default(value):
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, np.generic):
+        return value.item()
+    if is_dataclass(value):
+        return asdict(value)
+    raise TypeError(type(value).__name__)
+
+
+def dump(path: Path, value) -> None:
+    tmp = path.with_name("." + path.name + "." + uuid4().hex + ".tmp")
+    tmp.write_text(
+        json.dumps(
+            value, default=json_default, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        ),
+        encoding="utf-8",
+    )
+    os.replace(tmp, path)
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def tabulate(rows: list[dict], path: Path, columns=()) -> None:
+    df = pd.DataFrame(rows) if rows else pd.DataFrame(columns=columns)
+    for key in df:
+        if any(isinstance(v, (list, tuple, dict)) for v in df[key]):
+            df[key] = df[key].map(
+                lambda v: (
+                    json.dumps(v, default=json_default, ensure_ascii=False)
+                    if isinstance(v, (list, tuple, dict))
+                    else v
+                )
+            )
+    df.to_csv(path, index=False, lineterminator="\n")
+
+
+class Run:
+    def __init__(self, root: Path, c: WaterScenario, kind: str):
+        root.mkdir(parents=True, exist_ok=True)
+        self.id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid4().hex[:10]
+        self.path = root / self.id
+        self.stage = root / ("." + self.id + ".partial")
+        self.stage.mkdir()
+        self.start = perf_counter()
+        self.c = c
+        self.kind = kind
+        self.summaries = []
+        self.comparisons = []
+        self.timings = []
+        self.statuses = []
+        self.raw_solver_timings = []
+        self.events = []
+        self.dispatch = []
+        self.plan_count = 0
+        self.complete_tasks = []
+        dump(self.stage / "scenario.json", c.to_dict())
+        (self.stage / "plans.json").write_text("[", encoding="utf-8")
+        self.checkpoint()
+
+    def checkpoint(self):
+        dump(
+            self.stage / "progress.json",
+            {
+                "run_id": self.id,
+                "kind": self.kind,
+                "tasks_completed": self.complete_tasks,
+                "elapsed_s": perf_counter() - self.start,
+                "decisions": len(self.dispatch),
+                "plans": self.plan_count,
+            },
+        )
+
+    def add_plan(self, plan: dict, labels: dict):
+        plan = dict(plan, **labels)
+        with (self.stage / "plans.json").open("a", encoding="utf-8") as out:
+            if self.plan_count:
+                out.write(",")
+            json.dump(
+                plan,
+                out,
+                default=json_default,
+                allow_nan=False,
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+        self.plan_count += 1
+        self.statuses.append(plan["status"])
+        self.timings.append(plan["elapsed_s"])
+        if plan.get("raw_status") is not None:
+            self.raw_solver_timings.append(plan["elapsed_s"])
+
+    def episode(self, ep: EpisodeResult, labels: dict):
+        info = dict(labels, policy=ep.policy)
+        self.summaries.append(dict(ep.summary(self.c), **labels))
+        self.dispatch.extend(dict(row, **info) for row in ep.dispatch)
+        self.events.extend(dict(row, **info) for row in ep.events)
+        for plan in ep.plans:
+            self.add_plan(plan, info)
+        self.complete_tasks.append(info)
+        self.checkpoint()
+
+    def finish(self, metrics: dict, forecast_metrics: dict, *, source_hash=None) -> Path:
+        with (self.stage / "plans.json").open("a", encoding="utf-8") as out:
+            out.write("]\n")
+        dump(self.stage / "forecast_metrics.json", forecast_metrics)
+        tabulate(
+            self.dispatch, self.stage / "dispatch.csv", ("time", "phase", "effective", "final_m3")
+        )
+        tabulate(
+            self.summaries,
+            self.stage / "episodes.csv",
+            ("policy", "duration_steps", "energy_cost_usd"),
+        )
+        with (self.stage / "events.jsonl").open("w", encoding="utf-8") as out:
+            for row in self.events:
+                out.write(
+                    json.dumps(row, default=json_default, ensure_ascii=False, allow_nan=False)
+                    + "\n"
+                )
+        statuses = self.statuses
+        perf = {
+            "count": len(statuses),
+            "median_s": float(np.median(self.timings)) if statuses else None,
+            "p95_s": float(np.percentile(self.timings, 95)) if statuses else None,
+            "raw_solver_calls": len(self.raw_solver_timings),
+            "raw_solver_p95_s": float(np.percentile(self.raw_solver_timings, 95))
+            if self.raw_solver_timings
+            else None,
+            "valid_incumbent_fraction": sum(x in ("optimal", "feasible_limit") for x in statuses)
+            / len(statuses)
+            if statuses
+            else None,
+            "optimal_fraction": statuses.count("optimal") / len(statuses) if statuses else None,
+            "status_counts": {k: statuses.count(k) for k in sorted(set(statuses))},
+        }
+        metrics.update(
+            run_id=self.id,
+            kind=self.kind,
+            comparisons=self.comparisons,
+            performance=perf,
+            episodes=self.summaries,
+            executed_intervals=len(self.dispatch),
+            elapsed_s=perf_counter() - self.start,
+        )
+        dump(self.stage / "metrics.json", metrics)
+        lines = [
+            "# Resultados de simulación",
+            "",
+            f"Ejecución `{self.id}` · {self.kind}. Datos y tarifas sintéticos.",
+            "",
+            f"Intervalos ejecutados (incluido cierre): {len(self.dispatch)}. Planes registrados: {self.plan_count}.",
+            "",
+            "| Caso | Política | Agua servida (m³) | Inventario final (m³) | Electricidad (USD) | Pasos bloqueados |",
+            "|---|---|---:|---:|---:|---:|",
+        ]
+        for row in self.summaries:
+            lines.append(
+                f"| {row.get('experiment', '')} {row.get('case', '')} {row.get('day', '')} | {row['policy']} | {row['served_m3']:.2f} | {row['final_m3']:.2f} | {row['energy_cost_usd']:.4f} | {row['blocked_steps']} |"
+            )
+        lines.extend(
+            [
+                "",
+                "## Comparabilidad",
+                "",
+                "| Referencia | Candidato | Resultado | Diferencia de costo eléctrico (USD) | Motivo |",
+                "|---|---|---|---:|---|",
+            ]
+        )
+        for row in self.comparisons:
+            saving = row["energy_saving_usd"]
+            lines.append(
+                f"| {row['reference']} | {row['candidate']} | {row['status']} | {saving if saving is not None else '—'} | {', '.join(row['reasons'])} |"
+            )
+        lines.extend(
+            [
+                "",
+                "Las cifras incluyen los intervalos de cierre ejecutados. La penalización por maniobra se informa por separado en episodes.csv. Una comparación sin equivalencia conserva únicamente costos brutos.",
+            ]
+        )
+        (self.stage / "RESULTS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        if self.dispatch:
+            self.plot()
+        # Resolve the source checkout rather than the caller's current directory.
+        base = Path(__file__).resolve().parents[3]
+        commit = None
+        dirty = None
+        if (base / ".git").exists():
+            commit = (
+                subprocess.run(
+                    ["git", "-C", str(base), "rev-parse", "HEAD"], capture_output=True, text=True
+                ).stdout.strip()
+                or None
+            )
+            dirty = bool(
+                subprocess.run(
+                    ["git", "-C", str(base), "status", "--porcelain", "--untracked-files=no"],
+                    capture_output=True,
+                    text=True,
+                ).stdout.strip()
+            )
+        hashes = {p.name: digest(p) for p in sorted(self.stage.iterdir()) if p.is_file()}
+        dump(
+            self.stage / "manifest.json",
+            {
+                "run_id": self.id,
+                "seed": self.c.seed,
+                "source_sha256": source_hash,
+                "commit": commit,
+                "tracked_changes": dirty,
+                "module_sha256": {
+                    p.name: digest(p) for p in sorted(Path(__file__).parent.glob("*.py"))
+                },
+                "dependencies": {
+                    k: version(k) for k in ("numpy", "pandas", "scipy", "scikit-learn", "streamlit")
+                },
+                "python": sys.version,
+                "platform": platform.platform(),
+                "processor": platform.processor() or platform.machine(),
+                "logical_cpus": os.cpu_count(),
+                "solver_seconds": self.c.solver_seconds,
+                "requested_gap": self.c.relative_gap,
+                "files_sha256": hashes,
+            },
+        )
+        self.stage.rename(self.path)
+        return self.path
+
+    def plot(self):
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from matplotlib.figure import Figure
+
+        first = self.complete_tasks[0]
+        keys = ("policy", "day", "case", "seed", "experiment", "model", "factor")
+        rows = [r for r in self.dispatch if all(r.get(k) == first.get(k) for k in keys)]
+        if not rows:
+            return
+        fig = Figure(figsize=(8, 3.4), layout="constrained")
+        FigureCanvasAgg(fig)
+        ax = fig.subplots()
+        ax.plot(
+            range(len(rows) + 1),
+            [rows[0]["initial_m3"], *[r["final_m3"] for r in rows]],
+            color="#156976",
+            label=first["policy"],
+        )
+        for limit in (self.c.min_m3, self.c.max_m3):
+            ax.axhline(limit, color="#ad581e", linestyle="--")
+        ax.set(
+            xlabel="Intervalos transcurridos",
+            ylabel="Inventario (m³)",
+            title="Volumen realizado durante la simulación",
+        )
+        ax.legend()
+        fig.savefig(self.stage / "inventory.png", dpi=140)
