@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfoNotFoundError
@@ -55,7 +56,7 @@ def generate_files(root: Path, c: WaterScenario):
     dump(
         stage / "manifest.json",
         {
-            "generator": GENERATOR,
+            "generator": dict(GENERATOR, **asdict(c.generator)),
             "seed": c.seed,
             "sha256": {p: digest(stage / p) for p in ("observations.csv", "scenario.json")},
         },
@@ -69,10 +70,9 @@ def execute(args) -> int:
         import pandas as pd
 
         from .contracts import ObservedState, fixture, number
-        from .control import plan_record
         from .evaluation import benchmark, demo
         from .forecasting import generate, train
-        from .optimization import solve
+        from .optimization import plan_record, solve
         from .reporting import Run, digest
 
         kind = args.water_command
@@ -115,9 +115,9 @@ def execute(args) -> int:
                 source_hash = (
                     digest(args.data / "observations.csv")
                     if seed == 42
-                    else __import__("hashlib")
-                    .sha256(data.to_csv(index=False, lineterminator="\n").encode())
-                    .hexdigest()
+                    else hashlib.sha256(
+                        data.to_csv(index=False, lineterminator="\n").encode()
+                    ).hexdigest()
                 )
                 print(run.finish(metrics, model.metrics, source_hash=source_hash), flush=True)
                 if not metrics["complete"]:
@@ -128,11 +128,9 @@ def execute(args) -> int:
             data = generate(c)
             model = train(c, data)
             results = demo(run, c, model)
-            source_hash = (
-                __import__("hashlib")
-                .sha256(data.to_csv(index=False, lineterminator="\n").encode())
-                .hexdigest()
-            )
+            source_hash = hashlib.sha256(
+                data.to_csv(index=False, lineterminator="\n").encode()
+            ).hexdigest()
             print(run.finish(results, model.metrics, source_hash=source_hash))
             status = results["known"]["status"]
             if results["infeasible_check"] != "infeasible":
@@ -140,8 +138,34 @@ def execute(args) -> int:
         else:
             f = fixture(c)
             plan = solve(c, ObservedState.initial(c), f)
-            run.add_plan(plan_record(plan, f, run.id + "/known"), {"experiment": "known_fixture"})
-            print(run.finish({"status": plan.status, "reason": plan.reason}, {}))
+            run.add_plan(
+                plan_record(plan, f, run.id + "/known", ObservedState.initial(c)),
+                {"experiment": "known_fixture"},
+            )
+            rows = [
+                {
+                    "time": row.time.isoformat(),
+                    "phase": "planned",
+                    "p1_on": a[0],
+                    "p2_on": a[1],
+                    "demand_m3h": row.demand_m3h,
+                    "site_kw": plan.audit.site_kw[k],
+                    "price_usd_kwh": row.price_usd_kwh,
+                    "projected_m3": plan.audit.volumes_m3[k + 1],
+                }
+                for k, (row, a) in enumerate(zip(f.intervals, plan.actions, strict=False))
+            ]
+            print(
+                run.finish(
+                    {
+                        "status": plan.status,
+                        "reason": plan.reason,
+                        "objective_usd": plan.audit.objective_usd if plan.valid else None,
+                    },
+                    {},
+                    planned_rows=rows,
+                )
+            )
             status = plan.status
         return {"optimal": 0, "feasible_limit": 0, "infeasible": 2, "unknown": 3, "error": 4}[
             status

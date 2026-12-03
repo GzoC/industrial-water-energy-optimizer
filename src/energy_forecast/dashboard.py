@@ -39,7 +39,19 @@ def render():
     st.set_page_config(page_title="Energía industrial · Pronóstico", page_icon="⚡", layout="wide")
     st.caption("ENERGÍA INDUSTRIAL · PRONÓSTICO DIARIO Y DESPACHO SINTÉTICO")
     st.title("Anticipar consumo, medir el margen")
-    study = st.radio("Estudio", ["Pronóstico diario (UCI)", "Despacho sintético"], horizontal=True)
+    study = st.radio(
+        "Estudio",
+        ["Pronóstico diario (UCI)", "Despacho sintético", "Agua y energía · Simulación"],
+        horizontal=True,
+    )
+    if study == "Agua y energía · Simulación":
+        try:
+            from energy_forecast.water.dashboard import render_water
+        except ImportError:
+            st.error("Instala el módulo de agua con uv sync --locked --extra water.")
+            return
+        render_water()
+        return
     if study == "Despacho sintético":
         from energy_forecast.planning_dashboard import render_planning
 

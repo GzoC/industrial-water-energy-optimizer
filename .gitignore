@@ -7,4 +7,6 @@ __pycache__/
 build/
 dist/
 var/
+data/water-demo/
+reports/water-*/
 .env

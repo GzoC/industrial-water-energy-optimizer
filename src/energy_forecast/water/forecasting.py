@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -20,13 +20,6 @@ GENERATOR = {
     "selection_days": 20,
     "calibration_days": 20,
     "test_days": 20,
-    "weekday_multiplier": 1.035,
-    "weekend_multiplier": 0.89,
-    "demand_ar": 0.88,
-    "demand_innovation_m3h": 1.15,
-    "demand_white_m3h": 0.65,
-    "base_ar": 0.72,
-    "base_innovation_kw": 0.35,
 }
 
 
@@ -45,13 +38,22 @@ def generate(c: WaterScenario) -> pd.DataFrame:
         return series
 
     base = np.take(c.base_kw_by_hour, local.hour)
-    demand = np.take(c.demand_m3h_by_hour, local.hour) * np.where(local.dayofweek < 5, 1.035, 0.89)
-    demand = np.maximum(0, demand + correlated(0.88, 1.15) + rng.normal(0, 0.65, size))
+    demand = np.take(c.demand_m3h_by_hour, local.hour) * np.where(
+        local.dayofweek < 5, c.generator.weekday_multiplier, c.generator.weekend_multiplier
+    )
+    demand = np.maximum(
+        0,
+        demand
+        + correlated(c.generator.demand_ar, c.generator.demand_innovation_m3h)
+        + rng.normal(0, c.generator.demand_white_m3h, size),
+    )
     return pd.DataFrame(
         {
             "time": time,
             "demand_m3h": demand,
-            "base_kw": np.maximum(0, base + correlated(0.72, 0.35)),
+            "base_kw": np.maximum(
+                0, base + correlated(c.generator.base_ar, c.generator.base_innovation_kw)
+            ),
         }
     )
 
@@ -208,7 +210,7 @@ def train(c: WaterScenario, data: pd.DataFrame) -> Forecaster:
     metrics = {
         "model_version": MODEL_VERSION,
         "cuts": blocks,
-        "generator": GENERATOR,
+        "generator": dict(GENERATOR, **asdict(c.generator)),
         "seed": c.seed,
         "fit_origins_used": len(origins),
         "by_block": {},

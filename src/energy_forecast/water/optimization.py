@@ -1,6 +1,6 @@
 """Sparse HiGHS MILP. The inventory coordinate is cumulative pumped volume."""
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import timedelta
 from math import ceil, floor, isfinite
 from time import perf_counter
@@ -198,3 +198,28 @@ def solve(
     result.status = "optimal" if raw.status == 0 else "feasible_limit"
     result.actions = [tuple(map(int, row)) for row in u]
     return result
+
+
+def plan_record(
+    result: PlanResult, forecast: ForecastBundle, plan_id: str, state: ObservedState
+) -> dict:
+    rows = forecast.intervals
+    return {
+        "plan_id": plan_id,
+        "initial_state": asdict(state),
+        "issued_at": forecast.issued_at.isoformat(),
+        "cutoff": forecast.cutoff.isoformat(),
+        "model": forecast.model,
+        "target_time": [r.time.isoformat() for r in rows],
+        "horizon_step": list(range(1, len(rows) + 1)),
+        "demand_m3h": [r.demand_m3h for r in rows],
+        "base_kw": [r.base_kw for r in rows],
+        "price_usd_kwh": [r.price_usd_kwh for r in rows],
+        "capacity_kw": [r.capacity_kw for r in rows],
+        "loss_m3h": [r.loss_m3h for r in rows],
+        "available": [r.available for r in rows],
+        "reserve_m3": forecast.reserve_m3,
+        "validated": result.valid,
+        **asdict(result),
+        "objective_usd": result.audit.objective_usd if result.valid else None,
+    }

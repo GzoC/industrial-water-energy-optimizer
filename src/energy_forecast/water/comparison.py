@@ -1,9 +1,10 @@
 """Apply a common physical closure and gate all claims of savings."""
 
 from dataclasses import dataclass, field
+from uuid import uuid4
 
 from .contracts import ForecastBundle, Interval, ObservedState, WaterScenario
-from .optimization import solve
+from .optimization import plan_record, solve
 from .simulation import advance
 
 
@@ -38,6 +39,9 @@ class EpisodeResult:
                 "actual_demand_m3h": actual.demand_m3h,
                 "actual_base_kw": actual.base_kw,
                 "capacity_kw": actual.capacity_kw,
+                "available": actual.available,
+                "age_steps_after": self.state.age_steps,
+                "rolling_starts_after": [len(h) for h in self.state.starts],
                 "loss_requested_m3": actual.loss_m3h * c.hours,
                 **asdict(flow),
                 **metadata,
@@ -78,6 +82,7 @@ class EpisodeResult:
             starts=[sum(r["starts"][i] for r in rows) for i in range(2)],
             duration_steps=len(rows),
             blocked_steps=self.blocked_steps,
+            minutes_without_decision=self.blocked_steps * c.step_minutes,
             initial_m3=self.initial.volume_m3,
             final_m3=self.state.volume_m3,
             inventory_change_m3=self.state.volume_m3 - self.initial.volume_m3,
@@ -97,10 +102,14 @@ def close_episode(c: WaterScenario, episode: EpisodeResult, rows: tuple[Interval
         return
     f = ForecastBundle(s.time, s.time, rows, "common-announced-closure")
     result = solve(c, s, f, finish_off=True)
+    plan_id = "closure/" + uuid4().hex
+    episode.plans.append(plan_record(result, f, plan_id, s))
     episode.closure = result.status
     if result.valid:
         for row, action in zip(rows, result.actions, strict=True):
-            episode.record(c, row, action, action, "simulation", "accepted", "closure")
+            episode.record(
+                c, row, action, action, "simulation", "accepted", "closure", plan_id=plan_id
+            )
 
 
 def compare(c: WaterScenario, left: EpisodeResult, right: EpisodeResult) -> dict:
@@ -139,6 +148,7 @@ def compare(c: WaterScenario, left: EpisodeResult, right: EpisodeResult) -> dict
         "price_usd_kwh",
         "actual_base_kw",
         "capacity_kw",
+        "available",
     )
     if any(
         any(x[key] != y[key] for key in inputs)

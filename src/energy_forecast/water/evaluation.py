@@ -5,9 +5,9 @@ from time import perf_counter
 
 from .comparison import EpisodeResult, close_episode, compare
 from .contracts import ObservedState, WaterScenario, fixture, profile
-from .control import operate, plan_record
+from .control import operate
 from .forecasting import Forecaster
-from .optimization import solve
+from .optimization import plan_record, solve
 from .policies import propose, supervise
 from .reporting import Run
 
@@ -23,7 +23,10 @@ def deterministic(run: Run, c: WaterScenario) -> dict:
     s = ObservedState.initial(c)
     f = fixture(c, s)
     plan = solve(c, s, f)
-    run.add_plan(plan_record(plan, f, run.id + "/known"), {"experiment": "known_fixture"})
+    run.add_plan(
+        plan_record(plan, f, run.id + "/known", ObservedState.initial(c)),
+        {"experiment": "known_fixture"},
+    )
     episodes = {}
     for name in ("fixed", "level", "tariff", "milp"):
         ep = EpisodeResult(name, s, s)
@@ -179,7 +182,8 @@ def demo(run: Run, c: WaterScenario, fc: Forecaster) -> dict:
     f = fixture(bad)
     impossible = solve(bad, ObservedState.initial(bad), f)
     run.add_plan(
-        plan_record(impossible, f, run.id + "/infeasible"), {"experiment": "infeasible_fixture"}
+        plan_record(impossible, f, run.id + "/infeasible", ObservedState.initial(bad)),
+        {"experiment": "infeasible_fixture"},
     )
     for case in ("nominal", "stale_sensor"):
         ep = operate(

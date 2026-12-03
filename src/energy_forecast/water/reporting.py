@@ -76,6 +76,7 @@ class Run:
         self.timings = []
         self.statuses = []
         self.raw_solver_timings = []
+        self.horizon_decisions = []
         self.events = []
         self.dispatch = []
         self.plan_count = 0
@@ -113,6 +114,8 @@ class Run:
         self.plan_count += 1
         self.statuses.append(plan["status"])
         self.timings.append(plan["elapsed_s"])
+        if len(plan["target_time"]) == 96 and plan["model"] != "common-announced-closure":
+            self.horizon_decisions.append((plan["elapsed_s"], plan["status"]))
         if plan.get("raw_status") is not None:
             self.raw_solver_timings.append(plan["elapsed_s"])
 
@@ -124,14 +127,31 @@ class Run:
         for plan in ep.plans:
             self.add_plan(plan, info)
         self.complete_tasks.append(info)
+        # One atomic recovery record per completed episode while the run is still open.
+        checkpoint_dir = self.stage / "recovery"
+        checkpoint_dir.mkdir(exist_ok=True)
+        dump(
+            checkpoint_dir / f"{len(self.complete_tasks):03}.json",
+            {
+                "labels": info,
+                "summary": self.summaries[-1],
+                "dispatch": ep.dispatch,
+                "events": ep.events,
+                "final_state": ep.state,
+            },
+        )
         self.checkpoint()
 
-    def finish(self, metrics: dict, forecast_metrics: dict, *, source_hash=None) -> Path:
+    def finish(
+        self, metrics: dict, forecast_metrics: dict, *, source_hash=None, planned_rows=None
+    ) -> Path:
         with (self.stage / "plans.json").open("a", encoding="utf-8") as out:
             out.write("]\n")
         dump(self.stage / "forecast_metrics.json", forecast_metrics)
         tabulate(
-            self.dispatch, self.stage / "dispatch.csv", ("time", "phase", "effective", "final_m3")
+            self.dispatch if planned_rows is None else planned_rows,
+            self.stage / "dispatch.csv",
+            ("time", "phase", "effective", "final_m3"),
         )
         tabulate(
             self.summaries,
@@ -160,6 +180,16 @@ class Run:
             "optimal_fraction": statuses.count("optimal") / len(statuses) if statuses else None,
             "status_counts": {k: statuses.count(k) for k in sorted(set(statuses))},
         }
+        if self.horizon_decisions:
+            times, states = zip(*self.horizon_decisions, strict=True)
+            perf["horizon_96"] = {
+                "count": len(times),
+                "median_s": float(np.median(times)),
+                "p95_s": float(np.percentile(times, 95)),
+                "valid_incumbent_fraction": sum(s in ("optimal", "feasible_limit") for s in states)
+                / len(states),
+                "optimal_fraction": states.count("optimal") / len(states),
+            }
         metrics.update(
             run_id=self.id,
             kind=self.kind,
@@ -193,6 +223,14 @@ class Run:
                 "|---|---|---|---:|---|",
             ]
         )
+        if self.kind == "plan":
+            lines.extend(
+                [
+                    "",
+                    f"Estado del plan: {metrics['status']}. {metrics['reason']}",
+                    f"Objetivo previsto (USD): {metrics.get('objective_usd')}. El CSV describe decisiones previstas.",
+                ]
+            )
         for row in self.comparisons:
             saving = row["energy_saving_usd"]
             lines.append(
@@ -225,6 +263,11 @@ class Run:
                     text=True,
                 ).stdout.strip()
             )
+        recovery = self.stage / "recovery"
+        if recovery.is_dir():
+            for record in recovery.glob("*.json"):
+                record.unlink()
+            recovery.rmdir()
         hashes = {p.name: digest(p) for p in sorted(self.stage.iterdir()) if p.is_file()}
         dump(
             self.stage / "manifest.json",

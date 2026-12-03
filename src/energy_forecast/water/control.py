@@ -11,7 +11,7 @@ from datetime import datetime
 from .comparison import EpisodeResult
 from .contracts import Action, ForecastBundle, ObservedState, WaterScenario, profile
 from .forecasting import Forecaster
-from .optimization import PlanResult, solve
+from .optimization import PlanResult, plan_record, solve
 from .policies import propose, supervise
 
 
@@ -95,28 +95,6 @@ def issue(
     )
 
 
-def plan_record(result: PlanResult, forecast: ForecastBundle, plan_id: str) -> dict:
-    rows = forecast.intervals
-    return {
-        "plan_id": plan_id,
-        "issued_at": forecast.issued_at.isoformat(),
-        "cutoff": forecast.cutoff.isoformat(),
-        "model": forecast.model,
-        "target_time": [r.time.isoformat() for r in rows],
-        "horizon_step": list(range(1, len(rows) + 1)),
-        "demand_m3h": [r.demand_m3h for r in rows],
-        "base_kw": [r.base_kw for r in rows],
-        "price_usd_kwh": [r.price_usd_kwh for r in rows],
-        "capacity_kw": [r.capacity_kw for r in rows],
-        "loss_m3h": [r.loss_m3h for r in rows],
-        "available": [r.available for r in rows],
-        "reserve_m3": forecast.reserve_m3,
-        "validated": result.valid,
-        **asdict(result),
-        "objective_usd": result.audit.objective_usd if result.valid else None,
-    }
-
-
 def decide(
     c: WaterScenario, state: ObservedState, forecast: ForecastBundle, policy: str
 ) -> tuple[Action | None, PlanResult | None]:
@@ -164,7 +142,22 @@ def operate(
     for offset in range(steps):
         idx = start + offset
         s = ep.state
-        forecast = forecaster.predict(idx, model)
+        active = steps // 2 <= offset < steps // 2 + 4
+        observed_base = float(h.base[idx]) + (8 if case == "base_spike" and active else 0)
+        known_available = (
+            (False, True)
+            if case == "pump_trip" and active and offset != steps // 2
+            else profile(c, s.time).available
+        )
+        reading = Observation(s.time, s.volume_m3, "good", observed_base, known_available)
+        if active and case in ("stale_sensor", "local_sensor_failure"):
+            reading = replace(reading, measured_at=s.time - c.step)
+        fault = supervisor.observe(c, s, reading)
+        forecast = (
+            forecaster.predict(idx, model)
+            if fault is None
+            else ForecastBundle(s.time, s.time, (profile(c, s.time),), "local-announced-profile")
+        )
         rows = list(forecast.intervals)
         # Retrospective sensitivity is a separate experiment, never a deployed predictor.
         if error_factor is not None:
@@ -187,21 +180,15 @@ def operate(
         if case == "flat":
             rows = [replace(r, price_usd_kwh=0.14) for r in rows]
         first = rows[0]
-        active = steps // 2 <= offset < steps // 2 + 4
         actual = replace(
             first,
             demand_m3h=float(h.demand[idx]) + (30 if case == "spike" and active else 0),
-            base_kw=float(h.base[idx]) + (8 if case == "base_spike" and active else 0),
+            base_kw=observed_base,
             loss_m3h=c.loss_m3h + (8 if case == "leak" and active else 0),
         )
         # Trip occurs after first dispatch, then becomes visible while the equipment is down.
         if case == "pump_trip" and active:
             actual = replace(actual, available=(False, True))
-        known_available = actual.available if offset != steps // 2 else (True, True)
-        reading = Observation(s.time, s.volume_m3, "good", actual.base_kw, known_available)
-        if active and case in ("stale_sensor", "local_sensor_failure"):
-            reading = replace(reading, measured_at=s.time - c.step)
-        fault = supervisor.observe(c, s, reading)
         rows[0] = replace(first, base_kw=reading.base_kw, available=known_available)
         forecast = replace(
             forecast,
@@ -220,7 +207,7 @@ def operate(
             else:
                 proposed, result = decide(c, s, forecast, policy)
             if result is not None:
-                ep.plans.append(plan_record(result, forecast, plan_id))
+                ep.plans.append(plan_record(result, forecast, plan_id, s))
                 if not result.valid:
                     fault = "solver_" + result.status
             if proposed is not None:

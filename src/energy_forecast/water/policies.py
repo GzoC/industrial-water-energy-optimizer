@@ -11,6 +11,8 @@ def propose(c: WaterScenario, state: ObservedState, row: Interval, policy: str) 
     if policy == "fixed":
         local = row.time.astimezone(ZoneInfo(c.timezone))
         h, m = local.hour, local.minute
+        if c.fixed_actions_by_local_slot:
+            return c.fixed_actions_by_local_slot[(60 * h + m) // c.step_minutes]
         return (
             int((h < 6 and m < 30) or 6 <= h < 18 or (h >= 18 and m < 45)),
             int(12 <= h < 18 and h % 2 == 0 and m < 30),
