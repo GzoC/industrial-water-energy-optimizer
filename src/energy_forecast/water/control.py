@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 
@@ -129,6 +130,8 @@ def operate(
     case: str = "nominal",
     error_factor: float | None = None,
     run_id: str = "simulation",
+    external_sensor: Callable[[Observation], Observation] | None = None,
+    local_sensor: Callable[[Observation], Observation] | None = None,
 ) -> EpisodeResult:
     if case not in PERTURBATIONS:
         raise ValueError("Perturbación desconocida")
@@ -139,6 +142,12 @@ def operate(
     ep = EpisodeResult(policy, s, s)
     supervisor = Supervisor()
     model = model or forecaster.selected
+
+    def realized_demand(position: int) -> float:
+        in_spike = steps // 2 <= position < min(steps, steps // 2 + 4)
+        return float(h.demand[start + position]) + (30 if case == "spike" and in_spike else 0)
+
+    local_supervisor = Supervisor()
     for offset in range(steps):
         idx = start + offset
         s = ep.state
@@ -150,9 +159,12 @@ def operate(
             else profile(c, s.time).available
         )
         reading = Observation(s.time, s.volume_m3, "good", observed_base, known_available)
+        local_reading = local_sensor(reading) if local_sensor else reading
+        reading = external_sensor(reading) if external_sensor else reading
         if active and case in ("stale_sensor", "local_sensor_failure"):
             reading = replace(reading, measured_at=s.time - c.step)
         fault = supervisor.observe(c, s, reading)
+        observed = replace(s, volume_m3=reading.volume_m3, quality=reading.quality)
         forecast = (
             forecaster.predict(idx, model)
             if fault is None
@@ -160,7 +172,10 @@ def operate(
         )
         rows = list(forecast.intervals)
         # Retrospective sensitivity is a separate experiment, never a deployed predictor.
-        if error_factor is not None:
+        if case == "underestimate":
+            rows = [replace(r, demand_m3h=0.8 * r.demand_m3h) for r in rows]
+        reference_model = forecast.model
+        if error_factor is not None and fault is None:
             if idx + len(rows) > len(h.times):
                 raise ValueError("Oráculo fuera de los datos retenidos")
             rows = [
@@ -168,28 +183,27 @@ def operate(
                     r,
                     demand_m3h=max(
                         0,
-                        float(h.demand[idx + k])
-                        + error_factor * (r.demand_m3h - float(h.demand[idx + k])),
+                        realized_demand(offset + k)
+                        + error_factor * (r.demand_m3h - realized_demand(offset + k)),
                     ),
                 )
                 for k, r in enumerate(rows)
             ]
             forecast = replace(forecast, model=f"retrospective-error-factor-{error_factor:g}")
-        if case == "underestimate":
-            rows = [replace(r, demand_m3h=0.8 * r.demand_m3h) for r in rows]
         if case == "flat":
             rows = [replace(r, price_usd_kwh=0.14) for r in rows]
         first = rows[0]
         actual = replace(
             first,
-            demand_m3h=float(h.demand[idx]) + (30 if case == "spike" and active else 0),
+            demand_m3h=realized_demand(offset),
             base_kw=observed_base,
             loss_m3h=c.loss_m3h + (8 if case == "leak" and active else 0),
         )
         # Trip occurs after first dispatch, then becomes visible while the equipment is down.
         if case == "pump_trip" and active:
             actual = replace(actual, available=(False, True))
-        rows[0] = replace(first, base_kw=reading.base_kw, available=known_available)
+        if fault is None:
+            rows[0] = replace(first, base_kw=reading.base_kw, available=reading.available)
         forecast = replace(
             forecast,
             intervals=tuple(rows),
@@ -205,16 +219,22 @@ def operate(
                     "unknown", "Presupuesto agotado (inyección de fallo declarada)", 0
                 )
             else:
-                proposed, result = decide(c, s, forecast, policy)
+                proposed, result = decide(c, observed, forecast, policy)
             if result is not None:
-                ep.plans.append(plan_record(result, forecast, plan_id, s))
+                ep.plans.append(
+                    dict(
+                        plan_record(result, forecast, plan_id, observed),
+                        reference_model=reference_model,
+                        error_factor=error_factor,
+                    )
+                )
                 if not result.valid:
                     fault = "solver_" + result.status
             if proposed is not None:
-                action, reason = supervise(c, s, rows[0], proposed)
+                action, reason = supervise(c, observed, rows[0], proposed)
                 if action is not None:
-                    rec = issue(c, s, reading, run_id, plan_id, action, reason)
-                    effective, receipt = supervisor.consume(rec, s, reading, s.time)
+                    rec = issue(c, observed, reading, run_id, plan_id, action, reason)
+                    effective, receipt = supervisor.consume(rec, observed, reading, s.time)
                     if receipt != "accepted":
                         fault = receipt
                 else:
@@ -223,14 +243,19 @@ def operate(
             ep.events.append(
                 {"time": s.time.isoformat(), "event": "external_blocked", "reason": fault}
             )
-            if case == "local_sensor_failure" and active:
+            if (case == "local_sensor_failure" and active) or local_supervisor.observe(
+                c, s, local_reading
+            ) is not None:
                 effective = None
             else:
                 local = replace(
-                    profile(c, s.time), base_kw=actual.base_kw, available=known_available
+                    profile(c, s.time),
+                    base_kw=local_reading.base_kw,
+                    available=local_reading.available,
                 )
-                local_proposal = propose(c, s, local, "level")
-                effective, local_reason = supervise(c, s, local, local_proposal)
+                local_state = replace(s, volume_m3=local_reading.volume_m3)
+                local_proposal = propose(c, local_state, local, "level")
+                effective, local_reason = supervise(c, local_state, local, local_proposal)
                 if local_reason != "accepted":
                     ep.events.append(
                         {
@@ -258,17 +283,33 @@ def operate(
             effective,
             mode,
             reason,
-            forecast_m3h=rows[0].demand_m3h,
-            forecast_next_m3=s.volume_m3
-            + c.hours
-            * (
-                sum(p.flow_m3h * a for p, a in zip(c.pumps, effective, strict=True))
-                - rows[0].demand_m3h
-                - rows[0].loss_m3h
-            ),
+            observed_volume_m3=reading.volume_m3 if math.isfinite(reading.volume_m3) else None,
+            observed_at=reading.measured_at.isoformat(),
+            observation_quality=reading.quality,
+            observation_status="valid"
+            if forecast.model != "local-announced-profile"
+            else "rejected",
+            physical_volume_m3=s.volume_m3,
+            local_volume_m3=local_reading.volume_m3 if mode == "degraded" else None,
+            decision_source="local_level" if mode == "degraded" else policy,
+            observed_base_kw=reading.base_kw if math.isfinite(reading.base_kw) else None,
+            forecast_model=forecast.model,
+            forecast_m3h=rows[0].demand_m3h
+            if forecast.model != "local-announced-profile"
+            else None,
+            forecast_next_m3=(
+                observed.volume_m3
+                + c.hours
+                * (
+                    sum(p.flow_m3h * a for p, a in zip(c.pumps, effective, strict=True))
+                    - rows[0].demand_m3h
+                    - rows[0].loss_m3h
+                ),
+            )
+            if forecast.model != "local-announced-profile"
+            else None,
             recommendation=asdict(rec) if rec else None,
             plan_id=plan_id,
         )
-    if policy == "fixed" and any(r["effective"] != r["proposed"] for r in ep.dispatch):
-        ep.policy = "fixed_with_overrides"
+    ep.attribute_fixed()
     return ep

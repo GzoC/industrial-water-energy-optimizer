@@ -39,6 +39,7 @@ def deterministic(run: Run, c: WaterScenario) -> dict:
                 ep.blocked_steps = len(f.intervals) - k
                 break
             ep.record(c, row, proposal, effective, "simulation", reason)
+        ep.attribute_fixed()
         fixture_summary = ep.summary(c)
         close_episode(c, ep, closure(c, s.time + len(f.intervals) * c.step))
         episodes[name] = ep
@@ -82,7 +83,7 @@ def benchmark(run: Run, c: WaterScenario, fc: Forecaster, *, global_seconds: flo
                 "day": offset + 1,
                 "case": case,
                 "experiment": experiment,
-                "model": model,
+                "experimental_model": model,
                 "factor": factor,
             }
             start = test_start + offset * day

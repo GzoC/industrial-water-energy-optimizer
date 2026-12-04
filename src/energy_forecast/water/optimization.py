@@ -24,6 +24,9 @@ class PlanResult:
     actions: list[Action] = field(default_factory=list)
     audit: Audit | None = None
 
+    diagnostic: dict = field(default_factory=dict)
+    highs_invoked: bool = False
+
     @property
     def valid(self) -> bool:
         return self.audit is not None and not self.audit.violations and bool(self.actions)
@@ -67,16 +70,29 @@ def solve(
     cumulative_draw = 0.0
     per_step = [p.flow_m3h * c.hours for p in c.pumps]
     window = 1440 // c.step_minutes
-    if not c.min_m3 - c.volume_tol_m3 <= state.volume_m3 <= c.max_m3 + c.volume_tol_m3:
+
+    def reject(code: str, interval: int, **magnitudes) -> PlanResult:
         return PlanResult(
-            "infeasible", "Volumen inicial fuera de la banda operativa", perf_counter() - start
+            "infeasible",
+            code,
+            perf_counter() - start,
+            diagnostic={"code": code, "interval": interval, **magnitudes},
         )
+
+    if not c.min_m3 - c.volume_tol_m3 <= state.volume_m3 <= c.max_m3 + c.volume_tol_m3:
+        return reject("initial_volume", 0, volume_m3=state.volume_m3, band_m3=[c.min_m3, c.max_m3])
     for k, row in enumerate(f.intervals):
         b = 7 * k
         cumulative_draw += c.hours * (row.demand_m3h + row.loss_m3h)
         draws.append(cumulative_draw)
         floor_v = c.min_m3 + f.reserve_m3
         ceil_v = c.max_m3 - f.reserve_m3
+        if row.base_kw > row.capacity_kw + c.power_tol_kw:
+            return reject("base_capacity", k, base_kw=row.base_kw, capacity_kw=row.capacity_kw)
+        if floor_v > ceil_v:
+            return reject(
+                "empty_reserve_band", k, band_m3=[floor_v, ceil_v], reserve_m3=f.reserve_m3
+            )
         if k == n - 1:
             floor_v = max(floor_v, c.target_m3 - c.terminal_tolerance_m3)
             ceil_v = min(ceil_v, c.target_m3 + c.terminal_tolerance_m3)
@@ -87,12 +103,24 @@ def solve(
             unit = per_step[0]
             low = unit * ceil((low - c.volume_tol_m3) / unit)
             high = unit * floor((high + c.volume_tol_m3) / unit)
-        if high < max(0, low) or row.base_kw > row.capacity_kw + c.power_tol_kw:
-            return PlanResult(
-                "infeasible",
-                f"Intervalo {k}: banda de inventario inalcanzable o carga base excesiva",
-                perf_counter() - start,
-            )
+        if high < max(0, low):
+            details = {
+                "band_m3": [floor_v, ceil_v],
+                "initial_volume_m3": state.volume_m3,
+                "cumulative_draw_m3": cumulative_draw,
+            }
+            code = "inventory_band"
+            if k == n - 1 and per_step[0] == per_step[1] and floor_v <= ceil_v:
+                code = "terminal_lattice"
+                origin = state.volume_m3 - cumulative_draw
+                center = (c.target_m3 - origin) / unit
+                details.update(
+                    increment_m3=unit,
+                    candidates_m3=[
+                        origin + unit * max(0, j) for j in (floor(center), ceil(center))
+                    ],
+                )
+            return reject(code, k, **details)
         lo[b + 6] = max(0, low)
         hi[b + 6] = high
         integ[b + 6] = 0
@@ -145,7 +173,7 @@ def solve(
             options={"time_limit": c.solver_seconds, "mip_rel_gap": c.relative_gap},
         )
     except (ValueError, RuntimeError, ArithmeticError) as exc:
-        return PlanResult("error", str(exc), perf_counter() - start)
+        return PlanResult("error", str(exc), perf_counter() - start, highs_invoked=True)
 
     def numeric(name):
         value = getattr(raw, name, None)
@@ -159,6 +187,9 @@ def solve(
         numeric("mip_gap"),
         numeric("mip_dual_bound"),
     )
+    result.highs_invoked = True
+    if raw.status == 2:
+        result.diagnostic = {"code": "solver_infeasible"}
     if raw.status not in (0, 1) or raw.x is None:
         return result
     x = np.asarray(raw.x)
@@ -207,6 +238,17 @@ def plan_record(
     return {
         "plan_id": plan_id,
         "initial_state": asdict(state),
+        "schema_revision": "R02",
+        "phase": "closure" if forecast.model == "common-announced-closure" else "episode",
+        "forecast_source": (
+            "announced_closure"
+            if forecast.model == "common-announced-closure"
+            else "retrospective_demand"
+            if forecast.model.startswith("retrospective-")
+            else "known_fixture"
+            if forecast.model.startswith("fixture-")
+            else "operational_forecast"
+        ),
         "issued_at": forecast.issued_at.isoformat(),
         "cutoff": forecast.cutoff.isoformat(),
         "model": forecast.model,

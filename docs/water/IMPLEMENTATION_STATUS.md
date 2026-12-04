@@ -39,3 +39,7 @@ Edge 158 comprobó el dashboard de 1440×1000 y 390×844, descarga CSV, cambio d
 ## Parada solicitada por cuota
 
 La ventana de cinco horas de Codex alcanzó el 95 % consumido (5 % disponible). Se guardaron y publicaron la demo, las pruebas, la interfaz, documentación, capturas y los archivos finales verificados de las semillas 42 y 43. La semilla 44 seguía en ejecución independiente al observar el umbral. Run 20261203T140143Z-688c4c3d80, 37 episodios registrados y 1843 intervalos guardados. Su directorio local es var/final-benchmark/.20261203T140143Z-688c4c3d80.partial, que pierde el punto inicial y el sufijo .partial cuando se completa. Allí quedan progress.json y los registros por episodio. Para terminar la entrega desde esta carpeta, comprobar si existe el manifest.json final, ejecutar .venv/Scripts/python -X utf8 var/publish_evidence.py y subir la evidencia resultante. No repetir el benchmark si existe el manifiesto. La verificación adicional del ZIP interactivo se lanzó con var/verify_download.py; checks.json registra únicamente las comprobaciones terminadas. Los artefactos locales están bajo var/ en esta misma carpeta de proyecto.
+
+## R02 · 4 de diciembre
+
+Base a21ff816. Se recuperó y verificó el ZIP original de 44 junto a los R01 de 42 y 43. R02 separa medición externa, sensor local y estado físico, escala errores después de perturbar la trayectoria, conserva la procedencia del plan y desglosa decisiones, cierres y diagnósticos. Verificación y evidencia R02 en curso.

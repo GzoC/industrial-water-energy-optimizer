@@ -185,6 +185,10 @@ def scores(actual, pred) -> dict:
 
 
 def train(c: WaterScenario, data: pd.DataFrame) -> Forecaster:
+    if 60 % c.step_minutes:
+        raise ValueError(
+            "El pronóstico requiere intervalos que dividan exactamente 60 minutos para las ventanas de 1 y 4 horas"
+        )
     history = History(data, c)
     horizon = history.day
     if c.horizon_steps > horizon:

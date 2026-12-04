@@ -175,7 +175,8 @@ def render_water():
             st.dataframe(
                 table[
                     [
-                        "policy",
+                        "executed_policy",
+                        "degraded_steps",
                         "served_m3",
                         "unmet_m3",
                         "pump_kwh",
@@ -194,7 +195,13 @@ def render_water():
             )
             st.dataframe(
                 pd.DataFrame(result["comparisons"])[
-                    ["reference", "candidate", "status", "energy_saving_usd", "reasons"]
+                    [
+                        "reference_executed",
+                        "candidate_executed",
+                        "status",
+                        "energy_saving_usd",
+                        "reasons",
+                    ]
                 ],
                 hide_index=True,
             )

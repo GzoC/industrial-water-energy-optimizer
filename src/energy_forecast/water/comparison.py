@@ -52,6 +52,15 @@ class EpisodeResult:
         if reason != "accepted":
             self.events.append({"time": prior.time.isoformat(), "event": reason, "mode": mode})
 
+    def attribute_fixed(self):
+        if self.policy == "fixed" and (
+            self.blocked_steps
+            or any(
+                r["proposed"] != r["effective"] for r in self.dispatch if r["phase"] == "episode"
+            )
+        ):
+            self.policy = "fixed_with_overrides"
+
     def summary(self, c: WaterScenario) -> dict:
         rows = self.dispatch
         totals = {
@@ -71,8 +80,45 @@ class EpisodeResult:
         }
         total = totals["pump_cost_usd"] + totals["base_cost_usd"]
         served = totals["served_m3"]
+        service = [r for r in rows if r["phase"] == "episode"]
+        plans = [p for p in self.plans if p["phase"] == "episode"]
+        phase_totals = {}
+        for phase in ("episode", "closure"):
+            part = [r for r in rows if r["phase"] == phase]
+            electricity = sum(r["base_cost_usd"] + r["pump_cost_usd"] for r in part)
+            phase_totals[phase] = {
+                "energy_cost_usd": electricity,
+                "objective_usd": electricity + sum(r["start_penalty_usd"] for r in part),
+                "pump_kwh": sum(r["pump_kwh"] for r in part),
+                "site_kwh": sum(r["site_kw"] * c.hours for r in part),
+                "served_m3": sum(r["served_m3"] for r in part),
+                "final_m3": part[-1]["final_m3"] if part else None,
+                "prices_usd_kwh": sorted({r["price_usd_kwh"] for r in part}),
+            }
+        fallback = sum(r["mode"] == "degraded" for r in service)
         return dict(
             totals,
+            phase_totals=phase_totals,
+            planned_steps=len(service) + self.blocked_steps,
+            attempted_steps=len(service) + int(bool(self.blocked_steps)),
+            executed_steps=len(service),
+            advisor_accepted=sum(
+                r["mode"] != "degraded" and r["reason"] == "accepted" for r in service
+            ),
+            advisor_overrides=sum(
+                r["mode"] != "degraded" and r["reason"] != "accepted" for r in service
+            ),
+            valid_service_plans=sum(p["validated"] for p in plans),
+            service_plans=len(plans),
+            precheck_rejections=sum(
+                p["status"] == "infeasible" and not p["highs_invoked"] for p in plans
+            ),
+            highs_calls=sum(p["highs_invoked"] for p in plans),
+            solver_limits=sum(
+                p["raw_status"] == 1 or (p["status"] == "unknown" and not p["highs_invoked"])
+                for p in plans
+            ),
+            executed_policy=self.policy + "+local_level" if fallback else self.policy,
             policy=self.policy,
             energy_cost_usd=total,
             objective_usd=total + totals["start_penalty_usd"],
@@ -159,6 +205,8 @@ def compare(c: WaterScenario, left: EpisodeResult, right: EpisodeResult) -> dict
         reasons.append("different_losses")
     return {
         "reference": left.policy,
+        "reference_executed": a["executed_policy"],
+        "candidate_executed": b["executed_policy"],
         "candidate": right.policy,
         "status": "not_comparable" if reasons else "comparable",
         "reasons": reasons,

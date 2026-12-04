@@ -33,6 +33,12 @@ def register(commands: argparse._SubParsersAction):
             p.add_argument("--solver-seconds", type=float)
         if name == "benchmark":
             p.add_argument("--data", type=Path, default=Path("data/water-demo"))
+            p.add_argument(
+                "--only-seed",
+                type=int,
+                choices=(42, 43, 44),
+                help="Reproducir una semilla del protocolo congelado",
+            )
             p.add_argument("--mode", choices=("quick", "extended"), default="quick")
             p.add_argument(
                 "--budget-seconds",
@@ -98,6 +104,8 @@ def execute(args) -> int:
             if c.seed != 42:
                 raise ValueError("El benchmark congelado usa el conjunto base con seed 42")
             seeds = (42, 43, 44) if args.mode == "extended" else (42,)
+            if args.only_seed is not None:
+                seeds = (args.only_seed,)
             for seed in seeds:
                 config = replace(c, seed=seed)
                 run = Run(args.output, config, kind)

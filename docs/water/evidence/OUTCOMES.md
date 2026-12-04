@@ -14,6 +14,7 @@ Cada día de prueba se intentó con cinco políticas o variantes. Los episodios 
 |---:|---|---|---:|---:|---:|---:|
 | 42 | ridge / 2.121 | weekly / 2.896 | 3.132 | 90.2% | 14/15 | 159.2 |
 | 43 | ridge / 1.939 | weekly / 2.797 | 3.021 | 89.6% | 11/15 | 139.4 |
+| 44 | ridge / 2.003 | weekly / 2.700 | 3.323 | 93.0% | 9/15 | 165.2 |
 
 ## Desempeño de las decisiones de 96 pasos
 
@@ -23,11 +24,13 @@ Incluye diagnósticos previos y fallos inyectados en las pruebas de estrés. El 
 |---:|---:|---:|---:|---:|---:|
 | 42 | 1192 | 0.0059 | 0.4483 | 38.8% | 38.8% |
 | 43 | 1192 | 0.0049 | 0.3960 | 35.5% | 35.5% |
+| 44 | 1128 | 0.0058 | 0.4107 | 43.9% | 43.9% |
 
 ## Cuándo fue comparable la operación
 
 - **Semilla 42.** Regla tarifaria frente a MILP nominal: 0/3 días comparables (sin diferencia acreditable USD). En sensibilidad: 0/5 factores comparables. Primer factor comparable con diferencia no favorable: sin umbral identificable. La ablación estacional/Ridge obtuvo not_comparable, con costos brutos 99.3945 y 99.8609 USD.
 - **Semilla 43.** Regla tarifaria frente a MILP nominal: 2/3 días comparables (+0.1213, +0.4310 USD). En sensibilidad: 5/5 factores comparables. Primer factor comparable con diferencia no favorable: sin umbral identificable. La ablación estacional/Ridge obtuvo comparable, con costos brutos 106.6159 y 107.1569 USD.
+- **Semilla 44.** Regla tarifaria frente a MILP nominal: 1/3 días comparables (+0.6261 USD). En sensibilidad: 0/5 factores comparables. Primer factor comparable con diferencia no favorable: sin umbral identificable. La ablación estacional/Ridge obtuvo comparable, con costos brutos 106.8179 y 106.6680 USD.
 
 La regla por nivel y tarifa puede igualar o superar al MILP con pronóstico. Un plan calculado con una demanda continua puede requerir una cantidad terminal imposible con los incrementos discretos de las bombas. Esto activa el respaldo local. Las excursiones y los cierres fallidos impiden atribuir un ahorro a esos episodios. En metrics.json, cada par conserva los costos, el estado de comparabilidad y sus motivos.
 
@@ -37,4 +40,5 @@ Cada ZIP contiene el directorio identificado por run ID, sus planes completos, s
 
 - [benchmark-42-20261203T135643Z-9508bc2970.zip](benchmark-42-20261203T135643Z-9508bc2970.zip)
 - [benchmark-43-20261203T135923Z-de67079015.zip](benchmark-43-20261203T135923Z-de67079015.zip)
+- [benchmark-44-20261203T140143Z-688c4c3d80.zip](benchmark-44-20261203T140143Z-688c4c3d80.zip)
 - [demo-42-20261203T135642Z-3b2f84e595.zip](demo-42-20261203T135642Z-3b2f84e595.zip)

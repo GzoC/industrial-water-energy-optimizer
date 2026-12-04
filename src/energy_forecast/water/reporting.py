@@ -99,6 +99,8 @@ class Run:
         )
 
     def add_plan(self, plan: dict, labels: dict):
+        if plan.keys() & labels.keys():
+            raise ValueError("Una etiqueta experimental sobrescribiría campos técnicos del plan")
         plan = dict(plan, **labels)
         with (self.stage / "plans.json").open("a", encoding="utf-8") as out:
             if self.plan_count:
@@ -145,6 +147,23 @@ class Run:
     def finish(
         self, metrics: dict, forecast_metrics: dict, *, source_hash=None, planned_rows=None
     ) -> Path:
+        for row in self.summaries:
+            matches = [
+                pair
+                for pair in self.comparisons
+                if all(
+                    pair.get(key) == row.get(key)
+                    for key in ("experiment", "seed", "day", "case", "factor")
+                )
+                and any(
+                    pair.get(side) == row["policy"]
+                    and pair.get(side + "_model", row.get("experimental_model"))
+                    == row.get("experimental_model")
+                    for side in ("reference", "candidate")
+                )
+            ]
+            row["comparable_pairs"] = sum(pair["status"] == "comparable" for pair in matches)
+            row["comparison_pairs"] = len(matches)
         with (self.stage / "plans.json").open("a", encoding="utf-8") as out:
             out.write("]\n")
         dump(self.stage / "forecast_metrics.json", forecast_metrics)
@@ -300,7 +319,7 @@ class Run:
         from matplotlib.figure import Figure
 
         first = self.complete_tasks[0]
-        keys = ("policy", "day", "case", "seed", "experiment", "model", "factor")
+        keys = ("policy", "day", "case", "seed", "experiment", "experimental_model", "factor")
         rows = [r for r in self.dispatch if all(r.get(k) == first.get(k) for k in keys)]
         if not rows:
             return
