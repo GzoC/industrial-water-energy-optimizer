@@ -304,7 +304,7 @@ def operate(
                     sum(p.flow_m3h * a for p, a in zip(c.pumps, effective, strict=True))
                     - rows[0].demand_m3h
                     - rows[0].loss_m3h
-                ),
+                )
             )
             if forecast.model != "local-announced-profile"
             else None,

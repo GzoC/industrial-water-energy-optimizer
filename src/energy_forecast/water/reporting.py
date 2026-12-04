@@ -122,6 +122,21 @@ class Run:
             self.raw_solver_timings.append(plan["elapsed_s"])
 
     def episode(self, ep: EpisodeResult, labels: dict):
+        # Experiment descriptors are separate from measured fields, including future schema additions.
+        allowed = {
+            "case",
+            "experiment",
+            "seed",
+            "day",
+            "factor",
+            "experimental_model",
+            "fixture_final_m3",
+            "fixture_cost_usd",
+        }
+        if labels.keys() - allowed:
+            raise ValueError(
+                f"Etiquetas experimentales desconocidas: {sorted(labels.keys() - allowed)}"
+            )
         info = dict(labels, policy=ep.policy)
         self.summaries.append(dict(ep.summary(self.c), **labels))
         self.dispatch.extend(dict(row, **info) for row in ep.dispatch)

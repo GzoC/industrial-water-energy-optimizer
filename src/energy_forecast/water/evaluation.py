@@ -23,22 +23,31 @@ def deterministic(run: Run, c: WaterScenario) -> dict:
     s = ObservedState.initial(c)
     f = fixture(c, s)
     plan = solve(c, s, f)
-    run.add_plan(
-        plan_record(plan, f, run.id + "/known", ObservedState.initial(c)),
-        {"experiment": "known_fixture"},
-    )
+    known = plan_record(plan, f, run.id + "/known", s)
+    if not plan.valid:
+        run.add_plan(known, {"experiment": "known_fixture", "policy": "milp"})
     episodes = {}
     for name in ("fixed", "level", "tariff", "milp"):
         ep = EpisodeResult(name, s, s)
         if name == "milp" and not plan.valid:
             continue
+        if name == "milp":
+            ep.plans.append(known)
         for k, row in enumerate(f.intervals):
             proposal = plan.actions[k] if name == "milp" else propose(c, ep.state, row, name)
             effective, reason = supervise(c, ep.state, row, proposal)
             if effective is None:
                 ep.blocked_steps = len(f.intervals) - k
                 break
-            ep.record(c, row, proposal, effective, "simulation", reason)
+            ep.record(
+                c,
+                row,
+                proposal,
+                effective,
+                "simulation",
+                reason,
+                plan_id=known["plan_id"] if name == "milp" else None,
+            )
         ep.attribute_fixed()
         fixture_summary = ep.summary(c)
         close_episode(c, ep, closure(c, s.time + len(f.intervals) * c.step))
@@ -55,7 +64,11 @@ def deterministic(run: Run, c: WaterScenario) -> dict:
     if "milp" in episodes:
         for ref in ("fixed", "tariff"):
             run.comparisons.append(
-                dict(compare(c, episodes[ref], episodes["milp"]), experiment="known_fixture")
+                dict(
+                    compare(c, episodes[ref], episodes["milp"]),
+                    experiment="known_fixture",
+                    case="nominal",
+                )
             )
     return {
         "status": plan.status,

@@ -70,10 +70,20 @@ def interactive(c: WaterScenario, case: str, policy: str, sensitivity: bool = Fa
                 ep = operate(c, fc, start, steps, name, case=case, run_id=run.id)
                 close_episode(c, ep, closure(c, end))
                 episodes[name] = ep
-                run.episode(ep, {"case": case, "experiment": "interactive_4h", "seed": c.seed})
+                labels = {
+                    "case": case,
+                    "experiment": "interactive_4h",
+                    "seed": c.seed,
+                    "experimental_model": fc.selected,
+                }
+                run.episode(ep, labels)
             for name in ("fixed", "level", "milp", "reserve"):
-                run.comparisons.append(compare(c, episodes["tariff"], episodes[name]))
-            run.comparisons.append(compare(c, episodes["milp"], episodes["reserve"]))
+                run.comparisons.append(
+                    dict(compare(c, episodes["tariff"], episodes[name]), **labels)
+                )
+            run.comparisons.append(
+                dict(compare(c, episodes["milp"], episodes["reserve"]), **labels)
+            )
             if sensitivity:
                 for factor in (0, 0.5, 1, 1.5, 2):
                     pair = []
@@ -96,11 +106,22 @@ def interactive(c: WaterScenario, case: str, policy: str, sensitivity: bool = Fa
                                 "experiment": "retrospective_sensitivity",
                                 "factor": factor,
                                 "seed": c.seed,
+                                "experimental_model": fc.selected,
                             },
                         )
                         pair.append(trial)
-                    sensitivity_rows.append(dict(compare(c, *pair), factor=factor))
+                    sensitivity_rows.append(
+                        dict(
+                            compare(c, *pair),
+                            factor=factor,
+                            experiment="retrospective_sensitivity",
+                            case=case,
+                            seed=c.seed,
+                            experimental_model=fc.selected,
+                        )
+                    )
                 info["retrospective_sensitivity"] = sensitivity_rows
+                run.comparisons.extend(sensitivity_rows)
         selected = episodes.get(policy)
         folder = run.finish(info, forecasts, source_hash=source_hash)
         files = {p.name: p.read_bytes() for p in folder.iterdir() if p.is_file()}
@@ -113,7 +134,7 @@ def interactive(c: WaterScenario, case: str, policy: str, sensitivity: bool = Fa
             "selected": selected,
             "summaries": [r for r in run.summaries if r["experiment"] == "interactive_4h"],
             "sensitivity": sensitivity_rows,
-            "comparisons": run.comparisons,
+            "comparisons": [r for r in run.comparisons if r["experiment"] == "interactive_4h"],
             "files": files,
             "zip": buffer.getvalue(),
             "id": run.id,
