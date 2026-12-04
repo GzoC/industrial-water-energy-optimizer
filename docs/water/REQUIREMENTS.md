@@ -31,3 +31,5 @@ Los identificadores de pruebas corresponden a funciones de [núcleo](../../tests
 ## R02
 
 [Pruebas adicionales](../../tests/water/test_revision.py) para W05/W16 (fijo intervenido), W07 (diagnóstico), W10/W13 (medición externa y local), W11/W15 (sensibilidad y realización compartida), W12/W14 (ventanas exactas) y W17/W20 (procedencia exportada). W22 conserva sus pruebas de vigencia y huella. Los archivos R01 mantienen su esquema histórico.
+
+En el cierre de R02, W11 se verificó cambiando simultáneamente la demanda aún desconocida y la carga eléctrica posterior al origen. W12/W14 reconstruyen el error de volumen de una hora desde las cuatro muestras originales. W13 comprueba cuatro horas transcurridas de operación. W05/W16 leen el resumen exportado del fijo, sus bloqueos y los conteos de comparación. W20 coteja volumen inicial y final, demanda, tarifa y estado efectivo de las bombas en Edge. [Evidencia de descarga](evidence/r02/browser/checks.json) · [Costos y decisiones diarios](evidence/r02/DAILY.csv).

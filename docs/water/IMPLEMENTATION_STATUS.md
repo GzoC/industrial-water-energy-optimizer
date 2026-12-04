@@ -49,3 +49,41 @@ Base a21ff816. Se recuperó y verificó el ZIP original de 44 junto a los R01 de
 Con 5 % disponible se guardó la revisión. En Windows pasaron 74 pruebas, Ruff y formato. La instalación bloqueada, build, regresión histórica UCI (MAE 602,04 kWh) y despacho de cargas (USD 120,08) finalizaron. La CI de 1de6f9b pasó, incluida la demo desde la rueda fuera del checkout. Se archivó la demo R02. Los tres benchmarks se lanzaron concurrentemente en var/r02-benchmark; al último control tenían 13, 10 y 13 episodios registrados. Los tiempos de esta tanda incluyen contención de CPU. El recorrido en Edge y el cotejo del ZIP quedaron en verificación.
 
 Al reanudar, inspeccionar los manifiestos completos, ejecutar el empaquetado versionado descrito en GUIDE y comprobar las tres filas de la tabla. Verificar el resultado de scripts/water/check_browser.py y verify_download.py y la evidencia de la fila del panel. Revisar el cierre de todos los criterios del encargo, incluida causalidad eléctrica y lectura de resúmenes exportados, antes de declarar R02 finalizada.
+
+### Verificación de los hallazgos R02
+
+Se reprodujo R01 desde una extracción de los módulos de `a21ff816`. Con 25 y 66 m³ medidos, la regla activaba (0,0) en ambos casos. En R02 activa (1,1) y (0,0), respectivamente, y el balance parte en ambos de 66 m³. Al modificar la demanda desconocida desde el origen y la potencia de los intervalos posteriores, se conserva la primera recomendación MILP validada. La potencia del intervalo en curso está disponible al inicio y se mantiene durante los 15 minutos.
+
+En el noveno paso de la semilla 42, el oráculo antiguo daba 21,7902 m³/h frente a 51,7902 realizados en el pico y 17,4322 frente a 21,7902 con subestimación. En R02 el factor cero reproduce la realización perturbada y el factor uno reproduce el pronóstico del escenario. La prueba recorre también los objetivos futuros a ambos lados del pico.
+
+Se leyó el ZIP R01 de la semilla 43. Los 175 planes de sensibilidad llevaban la etiqueta ridge, incluidos los cierres. En los planes R02 se puede seguir por ID el origen operativo, retrospectivo o de cierre. El fijo personalizado R01 conservaba la etiqueta fixed pese a 92 pasos sin decisión. El resumen CSV corregido identifica fixed_with_overrides y mantiene el número de pasos bloqueados. El fijo nominal conserva su atribución original.
+
+La configuración de 45 minutos generaba métricas rotuladas 1h en R01. En R02 el pronóstico la rechaza antes del ajuste y el planificador físico conserva una solución válida. En la cadencia nominal, una prueba reconstruye el MAE de volumen para una hora con cuatro muestras y mide cuatro horas efectivas en la ventana de operación.
+
+El fixture de demanda conocida conservó sus 840 m³ y terminó en 66 m³. El MILP dio un objetivo de USD 99,61305 con gap cero. Después del cierre físico, las facturas simuladas del horario fijo y del MILP fueron USD 107,83658 y 106,07048. La diferencia de electricidad fue USD 1,76610. Esta comparación usa demanda conocida durante todo el plan.
+
+### Cierre de R02 · 4 de diciembre de 2026
+
+Software evaluado en `b1c50269bb657f01a620ad69797d803b9bf24d14`. En el cierre se corrigió el tipo numérico del volumen previsto en el CSV y la asociación entre los planes del fixture, los episodios del panel y sus comparaciones. Los cuatro manifiestos de entrega identifican ese mismo commit. La marca de cambios locales comprende archivos de verificación y documentación. Se comparó el SHA-256 de cada uno de los 13 archivos del módulo de agua contra los cuatro manifiestos y se comprobó que el código fuente coincide con ese commit.
+
+Se ejecutaron en serie las semillas 42, 43 y 44, con 18 grupos por semilla. Tardaron 224,79, 174,63 y 202,74 s respectivamente en Windows. Los 45 episodios diarios intentados están en [DAILY.csv](evidence/r02/DAILY.csv). Los archivos CSV y JSON permiten reconstruir los conteos y los costos por fase. De los 175 planes del experimento de sensibilidad de la semilla 43, se distinguen ahora 160 planes retrospectivos y 15 de cierre anunciado. La tabla por semilla y día, los cuatro ZIP finales y las rutas internas de sus manifiestos están en [OUTCOMES](evidence/r02/OUTCOMES.md).
+
+En Windows, Python 3.14.5, pasaron 77 pruebas, Ruff y formato (30 archivos). Se construyeron wheel y sdist. La demo desde la rueda instalada en un entorno aislado, con el directorio temporal del sistema como carpeta de trabajo, terminó con código 0. El dashboard se verificó en Edge 158 tanto en escritorio como en móvil. El ZIP descargado pasó CRC y las huellas del manifiesto. El CSV del botón fue idéntico al del ZIP. Se cotejaron el volumen inicial, la demanda, la tarifa, los estados de bombas y el volumen final del intervalo seleccionado. [Resultado del navegador](evidence/r02/browser/checks.json). En Ubuntu pasaron Python 3.11/3.13, regresiones históricas, instalación de rueda fuera del checkout y la comprobación del contenedor. [CI del software evaluado](https://github.com/GzoC/industrial-water-energy-optimizer/actions/runs/47400169651).
+
+Comandos de cierre desde el checkout:
+
+```powershell
+uv sync --locked --extra dev --extra water
+uv run --no-sync pytest
+uv run --no-sync ruff check src tests scripts/water
+uv run --no-sync ruff format --check src tests scripts/water
+uv build
+uv run --no-sync energy-forecast run --output var/r02-uci
+uv run --no-sync energy-forecast plan --output var/r02-loads
+uv run --no-sync energy-forecast water generate --seed 42 --output var/final-data
+uv run --no-sync energy-forecast water demo --output var/r02-release-demo
+uv run --no-sync energy-forecast water benchmark --mode extended --data var/final-data --output var/r02-release-benchmark
+uv run --no-sync python scripts/water/package_evidence.py var/r02-release-demo var/r02-release-benchmark --output docs/water/evidence/r02
+```
+
+Se conservan los ZIP R01 y la demo intermedia de R02. Para reproducir el clic de descarga o una única semilla, véase [GUIDE](GUIDE.md). La conclusión económica se limita a tres pares diarios comparables de nueve. En esos tres días hubo respaldo local. Los resultados miden la estrategia híbrida en simulación y requieren validación de mediciones, hidráulica y tarifa antes de emplearlos como recomendación de planta.

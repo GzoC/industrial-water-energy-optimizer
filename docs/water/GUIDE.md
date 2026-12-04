@@ -68,7 +68,7 @@ La carga base se conoce al inicio y permanece constante durante ese intervalo. E
 
 La sensibilidad retrospectiva conoce la demanda realizada. El pico se suma durante los cuatro intervalos de perturbación dentro del episodio. Después continúa la serie retenida sin pico. Se aplica primero el sesgo al pronóstico de referencia y se escala su error respecto a esa trayectoria. Para factores mayores que uno se recorta la demanda resultante en cero. Entrenamiento y métricas requieren una cadencia que divida exactamente 60 minutos. El plan físico también admite otras cadencias compatibles con las duraciones de maniobra.
 
-En planes R02, model conserva la fuente emitida, reference_model identifica la predicción de partida y experimental_model la elección del experimento. phase identifica servicio (episode) o cierre (closure). forecast_source distingue fixture, cierre, operación y oráculo. En intervals de servicio, initial_m3 es el volumen físico inicial y observed_volume_m3 es el externo. episodes.csv separa magnitudes en phase_totals y resume decisiones intentadas, ejecutadas, anuladas y degradadas. En estrés de tarifa plana el cierre recupera el perfil anunciado habitual. El diagnóstico terminal_lattice incluye el incremento y candidatos de inventario alrededor del objetivo para bombas con igual caudal. Las diferencias de costo se publican solo tras comprobar servicio, maniobras, duración e inventario equivalentes.
+En planes R02, model conserva la fuente emitida, reference_model identifica la predicción de partida y experimental_model la elección del experimento. phase identifica servicio (episode) o cierre (closure). forecast_source distingue fixture, cierre, operación y oráculo. En los intervalos de servicio, initial_m3 es el volumen físico inicial y observed_volume_m3 es el externo. episodes.csv separa magnitudes en phase_totals y resume decisiones intentadas, ejecutadas, anuladas y degradadas. En estrés de tarifa plana el cierre recupera el perfil anunciado habitual. El diagnóstico terminal_lattice incluye el incremento y candidatos de inventario alrededor del objetivo para bombas con igual caudal. Las diferencias de costo se publican solo tras comprobar servicio, maniobras, duración e inventario equivalentes.
 
 Desde un clon limpio, instala el lock y ejecuta las siguientes instrucciones. Para recuperar una semilla usa el mismo conjunto de entrada y elige 42, 43 o 44 con --only-seed.
 
@@ -78,3 +78,21 @@ uv run --no-sync energy-forecast water demo --output var/r02-demo
 uv run --no-sync energy-forecast water benchmark --data var/r02-input --mode extended --output var/r02-benchmark
 uv run --no-sync python scripts/water/package_evidence.py var/r02-demo var/r02-benchmark --output docs/water/evidence/r02
 ```
+
+Para reproducir únicamente la semilla 44 desde el mismo conjunto base:
+
+```sh
+uv run --no-sync energy-forecast water benchmark --data var/r02-input --only-seed 44 --output var/r02-seed44
+```
+
+La comprobación en Edge usa un servidor local en el puerto 8522. En Windows, con Edge instalado, inicia `uv run --no-sync energy-forecast dashboard --port 8522` en una terminal. En otra, desde el directorio del proyecto:
+
+```powershell
+uv pip install --python .venv/Scripts/python.exe playwright
+.venv/Scripts/python -X utf8 scripts/water/check_browser.py
+.venv/Scripts/python -X utf8 scripts/water/verify_download.py
+```
+
+La primera prueba registra escritorio, móvil, datos obsoletos y escenario inviable. La segunda comprueba el ZIP descargado, la integridad de sus archivos y un intervalo de operación contra el CSV. En DAILY.csv, los conteos de comparación corresponden a todos los pares de políticas de ese día en los que participó la fila. La tabla principal de OUTCOMES usa únicamente el par regla tarifaria frente a MILP nominal.
+
+En la semilla 43, el ensayo de tarifa plana con MILP nominal facturó USD 11,96975 durante las cuatro horas de servicio a 0,14 USD/kWh. El cierre común añadió USD 8,52086 con el perfil anunciado de 0,08 y 0,14 USD/kWh. La electricidad sumó USD 20,49061. El objetivo, que también contabiliza las maniobras, fue USD 20,51061.

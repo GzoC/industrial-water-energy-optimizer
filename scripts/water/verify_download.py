@@ -19,11 +19,7 @@ with sync_playwright() as api:
         "Sensibilidad retrospectiva · regla tarifaria frente a MILP", exact=True
     ).wait_for()
     page.get_by_role("tab", name="Operación").click()
-    displayed = (
-        page.get_by_text("Estanque al inicio", exact=True)
-        .locator("xpath=ancestor::*[@data-testid='stMetric']")
-        .inner_text()
-    )
+    displayed = page.get_by_role("tabpanel", name="Operación").inner_text()
     page.get_by_role("tab", name="Datos y evidencia").click()
 
     def download(name):
@@ -50,11 +46,24 @@ with sync_playwright() as api:
             and r["phase"] == "episode"
         )
         assert f"{float(first['initial_m3']):.1f} m³" in displayed
+        assert f"{float(first['actual_demand_m3h']):.1f} m³/h" in displayed
+        assert f"{float(first['price_usd_kwh']):.2f} USD/kWh" in displayed
+        assert f"Estanque {float(first['final_m3']):.1f} /" in displayed
+        for pump, on in enumerate(json.loads(first["effective"]), start=1):
+            assert f"P{pump} {'encendida' if on else 'detenida'}" in displayed
         p = Path("docs/water/evidence/r02/browser/checks.json")
         result = json.loads(p.read_bytes())
         result.update(
             sensitivity_factors=[0, 0.5, 1, 1.5, 2],
             displayed_volume_matches_csv=True,
+            verified_dispatch_time=first["time"],
+            verified_fields=[
+                "initial_m3",
+                "actual_demand_m3h",
+                "price_usd_kwh",
+                "effective",
+                "final_m3",
+            ],
             zip_crc_checked=True,
             zip_sha256_checked=True,
             dispatch_matches_zip=True,

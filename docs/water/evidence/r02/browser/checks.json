@@ -8,7 +8,27 @@
     390,
     844
   ],
-  "download_bytes": 100066,
+  "download_bytes": 100885,
   "page_errors": [],
-  "invalidated_old_result": true
+  "invalidated_old_result": true,
+  "sensitivity_factors": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2
+  ],
+  "displayed_volume_matches_csv": true,
+  "verified_dispatch_time": "2025-04-24T03:00:00+00:00",
+  "verified_fields": [
+    "initial_m3",
+    "actual_demand_m3h",
+    "price_usd_kwh",
+    "effective",
+    "final_m3"
+  ],
+  "zip_crc_checked": true,
+  "zip_sha256_checked": true,
+  "dispatch_matches_zip": true,
+  "dispatch_rows_in_sensitivity_run": 480
 }
