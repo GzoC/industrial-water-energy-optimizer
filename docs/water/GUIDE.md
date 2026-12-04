@@ -61,3 +61,20 @@ Las capas están en `src/energy_forecast/water/`. `contracts` define configuraci
 
 En entrevista, explica qué dato conocía el controlador cuando decidió. El ML estima demanda. El MILP programa bombeo sujeto a almacenamiento, potencia y maniobras. El simulador revela servicio y costo realizados. Un inventario final más bajo exige cerrar físicamente la comparación. Los resultados describen este laboratorio. Aplicarlos a una planta requeriría mediciones, curvas hidráulicas, contrato eléctrico y autoridad de mando verificadas. La tarifa es sintética y el modelo no dimensiona protecciones, presiones ni transitorios. [Contexto de redes hidráulicas de la EPA](https://www.epa.gov/water-research/epanet).
 
+
+## Correcciones R02
+
+La carga base se conoce al inicio y permanece constante durante ese intervalo. El asesor y el supervisor usan volumen medido, fecha, calidad, disponibilidad, estado de bombas e historial de maniobras. El simulador conserva su inventario físico independiente. El respaldo recibe su propia medición local. Un paso degradado por medición externa inválida deja vacío el pronóstico emitido.
+
+La sensibilidad retrospectiva conoce la demanda realizada. El pico se suma durante los cuatro intervalos de perturbación dentro del episodio. Después continúa la serie retenida sin pico. Se aplica primero el sesgo al pronóstico de referencia y se escala su error respecto a esa trayectoria. Para factores mayores que uno se recorta la demanda resultante en cero. Entrenamiento y métricas requieren una cadencia que divida exactamente 60 minutos. El plan físico también admite otras cadencias compatibles con las duraciones de maniobra.
+
+En planes R02, model conserva la fuente emitida, reference_model identifica la predicción de partida y experimental_model la elección del experimento. phase identifica servicio (episode) o cierre (closure). forecast_source distingue fixture, cierre, operación y oráculo. En intervals de servicio, initial_m3 es el volumen físico inicial y observed_volume_m3 es el externo. episodes.csv separa magnitudes en phase_totals y resume decisiones intentadas, ejecutadas, anuladas y degradadas. En estrés de tarifa plana el cierre recupera el perfil anunciado habitual. El diagnóstico terminal_lattice incluye el incremento y candidatos de inventario alrededor del objetivo para bombas con igual caudal. Las diferencias de costo se publican solo tras comprobar servicio, maniobras, duración e inventario equivalentes.
+
+Desde un clon limpio, instala el lock y ejecuta las siguientes instrucciones. Para recuperar una semilla usa el mismo conjunto de entrada y elige 42, 43 o 44 con --only-seed.
+
+```sh
+uv run --no-sync energy-forecast water generate --seed 42 --output var/r02-input
+uv run --no-sync energy-forecast water demo --output var/r02-demo
+uv run --no-sync energy-forecast water benchmark --data var/r02-input --mode extended --output var/r02-benchmark
+uv run --no-sync python scripts/water/package_evidence.py var/r02-demo var/r02-benchmark --output docs/water/evidence/r02
+```

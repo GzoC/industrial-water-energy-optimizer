@@ -1,5 +1,7 @@
 # Industrial Water & Energy Optimizer
 
+R02 records the observed tank level, physical inventory and actual decision source for each step. Comparable daily costs describe the executed controller including fallback. [R02 results](docs/water/evidence/r02/OUTCOMES.md).
+
 English · [Español](README.es.md)
 
 Author: [Gonzalo Cisterna Salinas (GzoC)](https://github.com/GzoC).

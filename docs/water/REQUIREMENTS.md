@@ -27,3 +27,7 @@ Los identificadores de pruebas corresponden a funciones de [núcleo](../../tests
 | W21 | test_w21_elapsed_horizon_dst, test_w06_prior_history_and_tail | Transiciones de abril y septiembre en Santiago |
 | W22 | test_w10_w22_quality_and_expiry | Idempotencia, expiración y huella del estado |
 
+
+## R02
+
+[Pruebas adicionales](../../tests/water/test_revision.py) para W05/W16 (fijo intervenido), W07 (diagnóstico), W10/W13 (medición externa y local), W11/W15 (sensibilidad y realización compartida), W12/W14 (ventanas exactas) y W17/W20 (procedencia exportada). W22 conserva sus pruebas de vigencia y huella. Los archivos R01 mantienen su esquema histórico.

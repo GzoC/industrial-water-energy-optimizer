@@ -1,5 +1,7 @@
 # Optimizador industrial de agua y energía
 
+R02 permite seguir el volumen medido, el inventario físico y la fuente de cada acción. Los costos comparables corresponden a la política ejecutada, incluido su respaldo. [Resultados R02](docs/water/evidence/r02/OUTCOMES.md).
+
 [English](README.md) · Español
 
 El estudio de agua pronostica demanda sintética y programa dos bombas para abastecer un estanque. Puedes seguir cada decisión de 15 minutos, revisar el balance de masa y comparar costos después de reponer el inventario. El mismo paquete conserva el pronóstico diario UCI y el planificador de cargas flexibles.

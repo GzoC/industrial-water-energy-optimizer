@@ -1,5 +1,7 @@
 # Resultados verificados R01
 
+[Resultados corregidos R02](r02/OUTCOMES.md). Las tablas que siguen corresponden a la revisión original.
+
 ## Fixture conocido
 
 En 24 horas el horario fijo entregó 840 m³ y terminó en 66 m³. El MILP terminó en 66 m³. Sus costos eléctricos previstos fueron 101.3292 y 99.5631 USD, respectivamente. El auditor aceptó el MILP con estado optimal y gap 0.0. Tras el cierre de cuatro horas, ambos entregaron 920 m³, terminaron en 66 m³ con ambas bombas detenidas y costaron 107.8366 y 106.0705 USD. La diferencia simulada fue 1.7661 USD frente al fijo y 2.3018 frente a la regla tarifaria. El caso de capacidad insuficiente devolvió infeasible. La demo completa tardó 6.7 s.

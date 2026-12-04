@@ -43,3 +43,9 @@ La ventana de cinco horas de Codex alcanzó el 95 % consumido (5 % disponible). 
 ## R02 · 4 de diciembre
 
 Base a21ff816. Se recuperó y verificó el ZIP original de 44 junto a los R01 de 42 y 43. R02 separa medición externa, sensor local y estado físico, escala errores después de perturbar la trayectoria, conserva la procedencia del plan y desglosa decisiones, cierres y diagnósticos. Verificación y evidencia R02 en curso.
+
+### Parada R02 por cuota
+
+Con 5 % disponible se guardó la revisión. En Windows pasaron 74 pruebas, Ruff y formato. La instalación bloqueada, build, regresión histórica UCI (MAE 602,04 kWh) y despacho de cargas (USD 120,08) finalizaron. La CI de 1de6f9b pasó, incluida la demo desde la rueda fuera del checkout. Se archivó la demo R02. Los tres benchmarks se lanzaron concurrentemente en var/r02-benchmark; al último control tenían 13, 10 y 13 episodios registrados. Los tiempos de esta tanda incluyen contención de CPU. El recorrido en Edge y el cotejo del ZIP quedaron en verificación.
+
+Al reanudar, inspeccionar los manifiestos completos, ejecutar el empaquetado versionado descrito en GUIDE y comprobar las tres filas de la tabla. Verificar el resultado de scripts/water/check_browser.py y verify_download.py y la evidencia de la fila del panel. Revisar el cierre de todos los criterios del encargo, incluida causalidad eléctrica y lectura de resúmenes exportados, antes de declarar R02 finalizada.
