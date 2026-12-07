@@ -1,5 +1,7 @@
 # Industrial Water & Energy Optimizer
 
+R03 verifies announced outages, forecast availability, realized demand after a spike, the standalone infeasibility check and the cost of each executed strategy. Three of nine daily tariff comparisons qualified, all with local fallback. [Verification](docs/water/evidence/r03/VERIFICACION.md) · [Results by seed](docs/water/evidence/r03/OUTCOMES.md).
+
 R02 records the observed tank level, physical inventory and actual decision source for each step. Comparable daily costs describe the executed controller including fallback. [R02 results](docs/water/evidence/r02/OUTCOMES.md).
 
 English · [Español](README.es.md)

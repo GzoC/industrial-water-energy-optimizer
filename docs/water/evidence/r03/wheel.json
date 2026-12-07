@@ -1,0 +1,15 @@
+{
+  "wheel": "industrial_energy_forecast-0.1.0-py3-none-any.whl",
+  "SHA256": "8D9F2DED341EBC4ED655A9DDA00E324FEAB2C54B6A8566B68252F981A8CA1090",
+  "run_id": "20261207T001801Z-c69de99b92",
+  "installed_path": "C:\\Users\\gzola\\AppData\\Local\\Temp\\water-r03-wheel-a77fce1fbfb740b59d31d91d4b994f35\\venv\\Lib\\site-packages\\energy_forecast\\__init__.py",
+  "known": {
+    "status": "optimal",
+    "reason": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
+    "valid": true,
+    "gap": 0.0,
+    "objective_usd": 99.61305069124423
+  },
+  "infeasible": "infeasible",
+  "exit_code": 0
+}

@@ -1,5 +1,7 @@
 # Resultados verificados R01
 
+La revisión vigente es [R03, con denominadores y sensibilidad por semilla](r03/OUTCOMES.md). [Reproducción y contraste con R02](r03/VERIFICACION.md).
+
 [Resultados corregidos R02](r02/OUTCOMES.md). Las tablas que siguen corresponden a la revisión original.
 
 ## Fixture conocido

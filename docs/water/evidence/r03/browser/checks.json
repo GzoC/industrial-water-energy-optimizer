@@ -1,0 +1,42 @@
+{
+  "browser": "158.0.4370.61",
+  "desktop": [
+    1440,
+    1000
+  ],
+  "mobile": [
+    390,
+    844
+  ],
+  "download_bytes": 103305,
+  "page_errors": [],
+  "invalidated_old_result": true,
+  "sensitivity_factors": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2
+  ],
+  "displayed_volume_matches_csv": true,
+  "verified_dispatch_time": "2025-04-24T03:00:00+00:00",
+  "verified_fields": [
+    "initial_m3",
+    "actual_demand_m3h",
+    "price_usd_kwh",
+    "effective",
+    "final_m3"
+  ],
+  "run_id": "20261207T001811Z-6abab3eea1",
+  "sensitivity_summary": {
+    "status": "no_observed_loss",
+    "tested": 5,
+    "comparable": 5,
+    "first_observed_nonbeneficial_factor": null,
+    "description": "5/5 factores comparables. Todos los pares comparables favorecieron a la candidata ejecutada. El umbral econ\u00f3mico queda sin identificar."
+  },
+  "zip_crc_checked": true,
+  "zip_sha256_checked": true,
+  "dispatch_matches_zip": true,
+  "dispatch_rows_in_sensitivity_run": 480
+}

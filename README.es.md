@@ -1,5 +1,7 @@
 # Optimizador industrial de agua y energía
 
+R03 corrige la parada programada, la previsión tras un pico de demanda y la atribución de los costos. Tres de nueve días son comparables frente a tarifa y los tres usaron respaldo local. [Auditoría y pruebas R03](docs/water/evidence/r03/VERIFICACION.md) · [Resultados por semilla](docs/water/evidence/r03/OUTCOMES.md).
+
 R02 permite seguir el volumen medido, el inventario físico y la fuente de cada acción. Los costos comparables corresponden a la política ejecutada, incluido su respaldo. [Resultados R02](docs/water/evidence/r02/OUTCOMES.md).
 
 [English](README.md) · Español

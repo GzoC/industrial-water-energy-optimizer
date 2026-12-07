@@ -1,0 +1,437 @@
+{
+  "42": {
+    "comparison_rows_checked": 58,
+    "daily": [
+      {
+        "day": 1,
+        "executed": "milp+local_level",
+        "status": "not_comparable",
+        "fallback": 65,
+        "reasons": [
+          "service_or_constraints"
+        ],
+        "costs": {
+          "tariff": {
+            "episode": 100.90809661849538,
+            "closure": 7.454285714285714
+          },
+          "milp": {
+            "episode": 100.98645606549998,
+            "closure": 7.454285714285714
+          }
+        },
+        "difference_usd": null
+      },
+      {
+        "day": 10,
+        "executed": "milp+local_level",
+        "status": "not_comparable",
+        "fallback": 60,
+        "reasons": [
+          "incomplete_closure",
+          "terminal_inventory_or_pumps"
+        ],
+        "costs": {
+          "tariff": {
+            "episode": 100.17129690187345,
+            "closure": 0
+          },
+          "milp": {
+            "episode": 99.8608729387398,
+            "closure": 0
+          }
+        },
+        "difference_usd": null
+      },
+      {
+        "day": 20,
+        "executed": "milp+local_level",
+        "status": "not_comparable",
+        "fallback": 53,
+        "reasons": [
+          "incomplete_closure",
+          "terminal_inventory_or_pumps"
+        ],
+        "costs": {
+          "tariff": {
+            "episode": 102.3817433060532,
+            "closure": 0
+          },
+          "milp": {
+            "episode": 101.66445298347256,
+            "closure": 0
+          }
+        },
+        "difference_usd": null
+      }
+    ],
+    "matched_episodes": 59,
+    "changed_episode_outcomes": [
+      {
+        "experiment": "stress_4h",
+        "day": 10,
+        "case": "spike",
+        "policy": "milp",
+        "model": "ridge",
+        "factor": null,
+        "changes": {
+          "energy_cost_usd": [
+            7.74250536737304,
+            7.462219653087326
+          ],
+          "final_m3": [
+            90.97933053724947,
+            60.97933053724945
+          ],
+          "degraded_steps": [
+            10,
+            9
+          ]
+        }
+      },
+      {
+        "experiment": "stress_4h",
+        "day": 10,
+        "case": "spike",
+        "policy": "reserve",
+        "model": "ridge",
+        "factor": null,
+        "changes": {
+          "degraded_steps": [
+            10,
+            9
+          ]
+        }
+      },
+      {
+        "experiment": "stress_4h",
+        "day": 10,
+        "case": "pump_trip",
+        "policy": "tariff",
+        "model": "ridge",
+        "factor": null,
+        "changes": {
+          "violations": [
+            1,
+            0
+          ]
+        }
+      }
+    ],
+    "spike_forecasts": {
+      "milp": {
+        "before_steps": 16,
+        "after_steps": 16,
+        "changed_forecast_steps": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      },
+      "reserve": {
+        "before_steps": 16,
+        "after_steps": 16,
+        "changed_forecast_steps": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      },
+      "tariff": {
+        "before_steps": 16,
+        "after_steps": 16,
+        "changed_forecast_steps": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      }
+    }
+  },
+  "43": {
+    "comparison_rows_checked": 58,
+    "daily": [
+      {
+        "day": 1,
+        "executed": "milp+local_level",
+        "status": "not_comparable",
+        "fallback": 55,
+        "reasons": [
+          "different_horizon_or_start",
+          "incomplete_closure",
+          "service_or_constraints",
+          "terminal_inventory_or_pumps"
+        ],
+        "costs": {
+          "tariff": {
+            "episode": 42.68636705004471,
+            "closure": 0
+          },
+          "milp": {
+            "episode": 101.36302952708235,
+            "closure": 0
+          }
+        },
+        "difference_usd": null
+      },
+      {
+        "day": 10,
+        "executed": "milp+local_level",
+        "status": "comparable",
+        "fallback": 57,
+        "reasons": [],
+        "costs": {
+          "tariff": {
+            "episode": 99.91731533070877,
+            "closure": 7.360857142857142
+          },
+          "milp": {
+            "episode": 99.7025803076673,
+            "closure": 7.454285714285714
+          }
+        },
+        "difference_usd": 0.12130645161289522
+      },
+      {
+        "day": 20,
+        "executed": "milp+local_level",
+        "status": "comparable",
+        "fallback": 58,
+        "reasons": [],
+        "costs": {
+          "tariff": {
+            "episode": 102.33035082146297,
+            "closure": 7.454285714285714
+          },
+          "milp": {
+            "episode": 101.89937386293762,
+            "closure": 7.454285714285714
+          }
+        },
+        "difference_usd": 0.4309769585253491
+      }
+    ],
+    "matched_episodes": 59,
+    "changed_episode_outcomes": [
+      {
+        "experiment": "stress_4h",
+        "day": 10,
+        "case": "spike",
+        "policy": "milp",
+        "model": "ridge",
+        "factor": null,
+        "changes": {
+          "degraded_steps": [
+            11,
+            12
+          ]
+        }
+      },
+      {
+        "experiment": "stress_4h",
+        "day": 10,
+        "case": "spike",
+        "policy": "reserve",
+        "model": "ridge",
+        "factor": null,
+        "changes": {
+          "degraded_steps": [
+            11,
+            12
+          ]
+        }
+      },
+      {
+        "experiment": "stress_4h",
+        "day": 10,
+        "case": "pump_trip",
+        "policy": "milp",
+        "model": "ridge",
+        "factor": null,
+        "changes": {
+          "violations": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "experiment": "stress_4h",
+        "day": 10,
+        "case": "pump_trip",
+        "policy": "reserve",
+        "model": "ridge",
+        "factor": null,
+        "changes": {
+          "violations": [
+            1,
+            0
+          ]
+        }
+      }
+    ],
+    "spike_forecasts": {
+      "milp": {
+        "before_steps": 16,
+        "after_steps": 16,
+        "changed_forecast_steps": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      },
+      "reserve": {
+        "before_steps": 16,
+        "after_steps": 16,
+        "changed_forecast_steps": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      },
+      "tariff": {
+        "before_steps": 16,
+        "after_steps": 16,
+        "changed_forecast_steps": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      }
+    }
+  },
+  "44": {
+    "comparison_rows_checked": 58,
+    "daily": [
+      {
+        "day": 1,
+        "executed": "milp+local_level",
+        "status": "not_comparable",
+        "fallback": 30,
+        "reasons": [
+          "different_horizon_or_start",
+          "incomplete_closure",
+          "service_or_constraints",
+          "terminal_inventory_or_pumps"
+        ],
+        "costs": {
+          "tariff": {
+            "episode": 50.49191959405396,
+            "closure": 0
+          },
+          "milp": {
+            "episode": 45.85559103191396,
+            "closure": 0
+          }
+        },
+        "difference_usd": null
+      },
+      {
+        "day": 10,
+        "executed": "milp+local_level",
+        "status": "comparable",
+        "fallback": 54,
+        "reasons": [],
+        "costs": {
+          "tariff": {
+            "episode": 100.02668923630901,
+            "closure": 7.267428571428571
+          },
+          "milp": {
+            "episode": 99.21370997363621,
+            "closure": 7.454285714285714
+          }
+        },
+        "difference_usd": 0.6261221198156761
+      },
+      {
+        "day": 20,
+        "executed": "milp+local_level",
+        "status": "not_comparable",
+        "fallback": 55,
+        "reasons": [
+          "incomplete_closure",
+          "terminal_inventory_or_pumps"
+        ],
+        "costs": {
+          "tariff": {
+            "episode": 102.13988227180674,
+            "closure": 0
+          },
+          "milp": {
+            "episode": 102.06152282480214,
+            "closure": 0
+          }
+        },
+        "difference_usd": null
+      }
+    ],
+    "matched_episodes": 59,
+    "changed_episode_outcomes": [],
+    "spike_forecasts": {
+      "milp": {
+        "before_steps": 16,
+        "after_steps": 16,
+        "changed_forecast_steps": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      },
+      "reserve": {
+        "before_steps": 16,
+        "after_steps": 16,
+        "changed_forecast_steps": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      },
+      "tariff": {
+        "before_steps": 16,
+        "after_steps": 16,
+        "changed_forecast_steps": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      }
+    }
+  }
+}
