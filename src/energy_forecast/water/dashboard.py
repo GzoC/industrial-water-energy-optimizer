@@ -14,7 +14,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from .comparison import close_episode, compare
+from .comparison import close_episode, compare, sensitivity_summary
 from .contracts import ObservedState, WaterScenario, fixture
 from .control import operate
 from .evaluation import POLICIES, closure
@@ -121,6 +121,7 @@ def interactive(c: WaterScenario, case: str, policy: str, sensitivity: bool = Fa
                         )
                     )
                 info["retrospective_sensitivity"] = sensitivity_rows
+                info["sensitivity_summary"] = sensitivity_summary(sensitivity_rows)
                 run.comparisons.extend(sensitivity_rows)
         selected = episodes.get(policy)
         folder = run.finish(info, forecasts, source_hash=source_hash)
@@ -241,15 +242,29 @@ def render_water():
         )
         view_plan(c, choices[index][1])
     with uncertainty:
+        st.caption(
+            "Benchmark extendido R03, tarifa frente al MILP con respaldo: 0/5 factores comparables en la semilla 42, 5/5 favorables en la 43 y 0/5 en la 44. El umbral económico queda sin identificar. Ensayo retrospectivo con datos sintéticos."
+        )
         if ep:
             if result["sensitivity"]:
                 st.write("**Sensibilidad retrospectiva · regla tarifaria frente a MILP**")
                 st.caption(
                     "El factor cero usa demanda futura exacta. Cada factor comparte la misma realización entre las dos estrategias."
                 )
+                st.write(sensitivity_summary(result["sensitivity"])["description"])
                 st.dataframe(
                     pd.DataFrame(result["sensitivity"])[
-                        ["factor", "status", "raw_costs_usd", "energy_saving_usd", "reasons"]
+                        [
+                            "factor",
+                            "reference_executed",
+                            "candidate_executed",
+                            "reference_fallback_steps",
+                            "candidate_fallback_steps",
+                            "status",
+                            "raw_costs_usd",
+                            "energy_saving_usd",
+                            "reasons",
+                        ]
                     ],
                     hide_index=True,
                 )

@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import replace
 from time import perf_counter
 
-from .comparison import EpisodeResult, close_episode, compare
+from .comparison import EpisodeResult, close_episode, compare, sensitivity_summary
 from .contracts import ObservedState, WaterScenario, fixture, profile
 from .control import operate
 from .forecasting import Forecaster
@@ -170,11 +169,7 @@ def benchmark(run: Run, c: WaterScenario, fc: Forecaster, *, global_seconds: flo
         and r["reference"] == "tariff"
         and r["candidate"] == "milp"
     ]
-    adverse = [
-        r["factor"]
-        for r in sensitivity
-        if r["status"] == "comparable" and r["energy_saving_usd"] <= 0
-    ]
+    uncertainty = sensitivity_summary(sensitivity)
     return {
         "complete": all(completed),
         "completed_groups": sum(completed),
@@ -185,14 +180,15 @@ def benchmark(run: Run, c: WaterScenario, fc: Forecaster, *, global_seconds: flo
             r["experiment"] == "closed_loop_24h" and r["blocked_steps"] == 0 for r in run.summaries
         ),
         "attempted_24h_episodes": sum(r["experiment"] == "closed_loop_24h" for r in run.summaries),
-        "first_observed_nonbeneficial_factor": min(adverse) if adverse else None,
-        "comparable_sensitivity_points": sum(r["status"] == "comparable" for r in sensitivity),
+        "sensitivity_summary": uncertainty,
+        "first_observed_nonbeneficial_factor": uncertainty["first_observed_nonbeneficial_factor"],
+        "comparable_sensitivity_points": uncertainty["comparable"],
     }
 
 
 def demo(run: Run, c: WaterScenario, fc: Forecaster) -> dict:
     known = deterministic(run, c)
-    bad = replace(c, capacity_kw=0)
+    bad = WaterScenario(horizon_steps=4, capacity_kw=0, base_kw_by_hour=(1.0,) * 24)
     f = fixture(bad)
     impossible = solve(bad, ObservedState.initial(bad), f)
     run.add_plan(

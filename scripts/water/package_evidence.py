@@ -1,4 +1,4 @@
-"""Verify finished R02 runs, archive them and summarize measured hybrid performance."""
+"""Verify finished water runs, archive them and summarize measured hybrid performance."""
 
 import argparse
 import csv
@@ -82,11 +82,12 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     lines = [
-        "# Resultados R02",
+        "# Resultados de la simulación de agua y energía",
         "",
-        "| Semilla | Planes MILP válidos / intentos | Respaldo en los tres días (pasos) | Días comparables frente a tarifa | Diferencia eléctrica a favor de la política ejecutada (USD) |",
+        "| Semilla | Planes MILP válidos / intentos | Respaldo / decisiones ejecutadas (también sobre 288 programadas) | Días comparables frente a tarifa | Diferencia eléctrica tarifa menos candidata ejecutada por día (USD) |",
         "|---:|---:|---:|---:|---|",
     ]
+    sensitivity_lines = []
     archives = []
     daily_totals = []
     details = []
@@ -153,11 +154,41 @@ def main():
                 ]
                 valid = [r for r in pairs if r["status"] == "comparable"]
                 money = (
-                    ", ".join(f"día {r['day']} ({r['energy_saving_usd']:+.4f})" for r in valid)
+                    ", ".join(
+                        f"día {r['day']} {r['candidate_executed']} ({r['energy_saving_usd']:+.8f})"
+                        for r in valid
+                    )
                     or "Sin cifra comparable"
                 )
+                executed = sum(r["executed_steps"] for r in rows)
+                fallback = sum(r["degraded_steps"] for r in rows)
+                planned = sum(r["planned_steps"] for r in rows)
+                fraction = (
+                    f"{fallback}/{executed} ({fallback / executed:.1%})"
+                    if executed
+                    else "0/0 (sin ejecución)"
+                )
+                uncertainty = result.get("sensitivity_summary")
+                if uncertainty:
+                    sensitivity_lines.append(
+                        f"- Semilla {m['seed']} · {uncertainty['description']}"
+                    )
+                    for point in result["comparisons"]:
+                        if point["experiment"] == "retrospective_sensitivity" and (
+                            point["reference"],
+                            point["candidate"],
+                        ) == ("tariff", "milp"):
+                            delta = point["energy_saving_usd"]
+                            value = (
+                                f"{delta:+.8f} USD"
+                                if delta is not None
+                                else ", ".join(point["reasons"])
+                            )
+                            sensitivity_lines.append(
+                                f"  - Factor {point['factor']:g} · {point['candidate_executed']} · {point['status']} · {value}"
+                            )
                 lines.append(
-                    f"| {m['seed']} | {sum(r['valid_service_plans'] for r in rows)}/{sum(r['service_plans'] for r in rows)} | {sum(r['degraded_steps'] for r in rows)} | {len(valid)}/{len(pairs)} | {money} |"
+                    f"| {m['seed']} | {sum(r['valid_service_plans'] for r in rows)}/{sum(r['service_plans'] for r in rows)} | {fraction}, {fallback}/{planned} programadas | {len(valid)}/{len(pairs)} | {money} |"
                 )
             zpath = args.output / f"{result['kind']}-{m['seed']}-{folder.name}.zip"
             with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -178,6 +209,12 @@ def main():
         [
             "",
             "Los importes comparables incluyen servicio y cierre. Cada episodio con respaldo mide la combinación del asesor y el control local por nivel. Las tablas por semilla, día y política están en episodes.csv. phase_totals separa el costo eléctrico, el objetivo con maniobras, la energía, el agua servida y los precios de cada fase.",
+            "",
+            "## Sensibilidad retrospectiva",
+            "",
+            *sensitivity_lines,
+            "",
+            "Se conserva cada punto ensayado. Son comparaciones eléctricas sintéticas; por sí solas no justifican una recomendación de planta.",
             "",
             "## Diagnósticos diarios del MILP nominal",
             "",

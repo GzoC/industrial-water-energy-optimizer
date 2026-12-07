@@ -40,6 +40,7 @@ class EpisodeResult:
                 "actual_base_kw": actual.base_kw,
                 "capacity_kw": actual.capacity_kw,
                 "available": actual.available,
+                "announced_available": actual.available,
                 "age_steps_after": self.state.age_steps,
                 "rolling_starts_after": [len(h) for h in self.state.starts],
                 "loss_requested_m3": actual.loss_m3h * c.hours,
@@ -118,6 +119,7 @@ class EpisodeResult:
                 p["raw_status"] == 1 or (p["status"] == "unknown" and not p["highs_invoked"])
                 for p in plans
             ),
+            requested_policy="fixed" if self.policy == "fixed_with_overrides" else self.policy,
             executed_policy=self.policy + "+local_level" if fallback else self.policy,
             policy=self.policy,
             energy_cost_usd=total,
@@ -156,6 +158,28 @@ def close_episode(c: WaterScenario, episode: EpisodeResult, rows: tuple[Interval
             episode.record(
                 c, row, action, action, "simulation", "accepted", "closure", plan_id=plan_id
             )
+
+
+def sensitivity_summary(rows: list[dict]) -> dict:
+    comparable = [r for r in rows if r["status"] == "comparable"]
+    adverse = [r["factor"] for r in comparable if r["energy_saving_usd"] <= 0]
+    first = min(adverse) if adverse else None
+    if not comparable:
+        state = "no_comparable_pairs"
+        message = "Ningún par comparable. El umbral económico queda sin identificar."
+    elif first is None:
+        state = "no_observed_loss"
+        message = "Todos los pares comparables favorecieron a la candidata ejecutada. El umbral económico queda sin identificar."
+    else:
+        state = "observed_nonbeneficial_factor"
+        message = f"Primer factor ensayado con diferencia eléctrica nula o desfavorable: {first:g}. Los puntos individuales delimitan la observación."
+    return {
+        "status": state,
+        "tested": len(rows),
+        "comparable": len(comparable),
+        "first_observed_nonbeneficial_factor": first,
+        "description": f"{len(comparable)}/{len(rows)} factores comparables. {message}",
+    }
 
 
 def compare(c: WaterScenario, left: EpisodeResult, right: EpisodeResult) -> dict:
@@ -205,6 +229,10 @@ def compare(c: WaterScenario, left: EpisodeResult, right: EpisodeResult) -> dict
         reasons.append("different_losses")
     return {
         "reference": left.policy,
+        "reference_requested": a["requested_policy"],
+        "candidate_requested": b["requested_policy"],
+        "reference_fallback_steps": a["degraded_steps"],
+        "candidate_fallback_steps": b["degraded_steps"],
         "reference_executed": a["executed_policy"],
         "candidate_executed": b["executed_policy"],
         "candidate": right.policy,

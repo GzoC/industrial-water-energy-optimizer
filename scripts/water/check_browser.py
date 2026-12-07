@@ -1,16 +1,19 @@
 import json
+import os
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-folder = Path("docs/water/evidence/r02/browser")
+folder = Path(os.environ.get("WATER_BROWSER_EVIDENCE", "docs/water/evidence/r03/browser"))
 folder.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="msedge", headless=True)
     page = browser.new_page(viewport={"width": 1440, "height": 1000}, accept_downloads=True)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto("http://127.0.0.1:8522", wait_until="domcontentloaded")
+    page.goto(
+        os.environ.get("WATER_BROWSER_URL", "http://127.0.0.1:8522"), wait_until="domcontentloaded"
+    )
     page.get_by_text("Agua y energía · Simulación", exact=True).first.click(timeout=60000)
     button = page.get_by_role("button", name="Ejecutar simulación")
     button.click()
@@ -24,7 +27,7 @@ with sync_playwright() as pw:
     page.get_by_role("tab", name="Datos y evidencia").click()
     with page.expect_download() as dl:
         page.get_by_role("button", name="Descargar dispatch.csv").click()
-    dest = Path("var") / "browser-download.csv"
+    dest = folder / "dispatch-preview.csv"
     dl.value.save_as(dest)
     assert dest.read_text(encoding="utf-8").splitlines()[0].count(",") > 20
     page.get_by_role("tab", name="Plan", exact=True).click()

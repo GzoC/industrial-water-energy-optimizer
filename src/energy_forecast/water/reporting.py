@@ -61,6 +61,16 @@ def tabulate(rows: list[dict], path: Path, columns=()) -> None:
     df.to_csv(path, index=False, lineterminator="\n")
 
 
+def experiment_label(row, seed):
+    parts = [row.get("experiment", "—"), row.get("case", "—"), f"semilla {row.get('seed', seed)}"]
+    for key, label in (("day", "día"), ("factor", "factor"), ("experimental_model", "modelo")):
+        if row.get(key) is not None:
+            parts.append(f"{label} {row[key]}")
+    if "candidate_model" in row:
+        parts.append(f"{row['reference_model']} → {row['candidate_model']}")
+    return " / ".join(parts)
+
+
 class Run:
     def __init__(self, root: Path, c: WaterScenario, kind: str):
         root.mkdir(parents=True, exist_ok=True)
@@ -198,6 +208,11 @@ class Run:
                     json.dumps(row, default=json_default, ensure_ascii=False, allow_nan=False)
                     + "\n"
                 )
+        tabulate(
+            self.comparisons,
+            self.stage / "comparisons.csv",
+            ("reference", "candidate", "status", "energy_saving_usd"),
+        )
         statuses = self.statuses
         perf = {
             "count": len(statuses),
@@ -241,22 +256,15 @@ class Run:
             "",
             f"Intervalos ejecutados (incluido cierre): {len(self.dispatch)}. Planes registrados: {self.plan_count}.",
             "",
-            "| Caso | Política | Agua servida (m³) | Inventario final (m³) | Electricidad (USD) | Pasos bloqueados |",
-            "|---|---|---:|---:|---:|---:|",
+            "| Experimento / caso / semilla / día / factor / modelo | Solicitada | Ejecutada | Pasos de respaldo | Agua servida (m³) | Inventario final (m³) | Electricidad (USD) | Pasos bloqueados |",
+            "|---|---|---|---:|---:|---:|---:|---:|",
         ]
         for row in self.summaries:
             lines.append(
-                f"| {row.get('experiment', '')} {row.get('case', '')} {row.get('day', '')} | {row['policy']} | {row['served_m3']:.2f} | {row['final_m3']:.2f} | {row['energy_cost_usd']:.4f} | {row['blocked_steps']} |"
+                f"| {experiment_label(row, self.c.seed)} | {row['requested_policy']} | {row['executed_policy']} | "
+                f"{row['degraded_steps']} | {row['served_m3']:.2f} | {row['final_m3']:.2f} | "
+                f"{row['energy_cost_usd']:.8f} | {row['blocked_steps']} |"
             )
-        lines.extend(
-            [
-                "",
-                "## Comparabilidad",
-                "",
-                "| Referencia | Candidato | Resultado | Diferencia de costo eléctrico (USD) | Motivo |",
-                "|---|---|---|---:|---|",
-            ]
-        )
         if self.kind == "plan":
             lines.extend(
                 [
@@ -265,10 +273,29 @@ class Run:
                     f"Objetivo previsto (USD): {metrics.get('objective_usd')}. El CSV describe decisiones previstas.",
                 ]
             )
+        if self.comparisons:
+            lines.extend(
+                [
+                    "",
+                    "## Comparabilidad",
+                    "",
+                    "| Experimento / caso / semilla / día / factor / modelo | Referencia solicitada → ejecutada | Respaldo ref. | Candidata solicitada → ejecutada | Respaldo cand. | Costo ref. (USD) | Costo cand. (USD) | Resultado | Diferencia eléctrica (USD) | Motivo |",
+                    "|---|---|---:|---|---:|---:|---:|---|---:|---|",
+                ]
+            )
         for row in self.comparisons:
             saving = row["energy_saving_usd"]
+            delta = "—" if saving is None else f"{saving:.8f}"
+            left, right = row["raw_costs_usd"]
             lines.append(
-                f"| {row['reference']} | {row['candidate']} | {row['status']} | {saving if saving is not None else '—'} | {', '.join(row['reasons'])} |"
+                f"| {experiment_label(row, self.c.seed)} | {row['reference_requested']} → {row['reference_executed']} | "
+                f"{row['reference_fallback_steps']} | {row['candidate_requested']} → {row['candidate_executed']} | "
+                f"{row['candidate_fallback_steps']} | {left:.8f} | {right:.8f} | {row['status']} | {delta} | "
+                f"{', '.join(row['reasons']) or '—'} |"
+            )
+        if "sensitivity_summary" in metrics:
+            lines.extend(
+                ["", "## Incertidumbre", "", metrics["sensitivity_summary"]["description"]]
             )
         lines.extend(
             [

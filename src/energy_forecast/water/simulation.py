@@ -53,11 +53,7 @@ def advance(
     ):
         raise ValueError("Acción o intervalo inválido")
     action = tuple(int(bool(v) and row.available[i]) for i, v in enumerate(command))
-    events = [
-        f"trip:{p.id}"
-        for i, p in enumerate(c.pumps)
-        if not row.available[i] and (s.on[i] or command[i])
-    ]
+    events = [f"trip:{p.id}" for i, p in enumerate(c.pumps) if command[i] and not row.available[i]]
     events.extend(switching_errors(c, s, row, action))
     pumped = sum(p.flow_m3h * v for p, v in zip(c.pumps, action, strict=True)) * c.hours
     required = row.demand_m3h * c.hours

@@ -12,7 +12,7 @@ from sklearn.preprocessing import StandardScaler
 
 from .contracts import ForecastBundle, WaterScenario, profile
 
-MODEL_VERSION = "water-direct-v1"
+MODEL_VERSION = "water-direct-v2"
 GENERATOR = {
     "version": "synthetic-v1",
     "warmup_days": 8,
@@ -108,16 +108,17 @@ class History:
         return np.arange(start * self.day, end * self.day - horizon + 1)
 
     def features(
-        self, origins: np.ndarray, horizon: int
+        self, origins: np.ndarray, horizon: int, *, observed_demand: np.ndarray | None = None
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        demand = self.demand if observed_demand is None else observed_demand
         origin = np.asarray(origins)[:, None]
         ahead = np.arange(horizon)[None, :]
         target = origin + ahead
-        daily = self.demand[origin - self.day + ahead % self.day]
-        weekly = self.demand[origin - 7 * self.day + ahead % (7 * self.day)]
-        residual = self.demand[origin - 1] - self.announced[origin - 1]
+        daily = demand[origin - self.day + ahead % self.day]
+        weekly = demand[origin - 7 * self.day + ahead % (7 * self.day)]
+        residual = demand[origin - 1] - self.announced[origin - 1]
         last_hour = np.mean(
-            [self.demand[origin - j] for j in range(1, max(1, 60 // self.c.step_minutes) + 1)],
+            [demand[origin - j] for j in range(1, max(1, 60 // self.c.step_minutes) + 1)],
             axis=0,
         )
         hour = 2 * np.pi * self.hour[target] / 24
@@ -146,12 +147,27 @@ class Forecaster:
     reserves: dict
     metrics: dict
 
-    def predict(self, index: int, model: str | None = None) -> ForecastBundle:
+    available_at: pd.Timestamp
+
+    def check_operational_origin(self, index: int) -> None:
+        if not 0 <= index < len(self.history.times):
+            raise ValueError("Origen fuera de la serie disponible")
+        if self.history.times[index] < self.available_at:
+            raise ValueError(
+                f"Controlador congelado disponible desde {self.available_at.isoformat()}"
+            )
+
+    def predict(
+        self, index: int, model: str | None = None, *, observed_demand: np.ndarray | None = None
+    ) -> ForecastBundle:
         h = self.history
         model = model or self.selected
-        if index < 7 * h.day or index >= len(h.times):
-            raise ValueError("Origen sin historia disponible")
-        x, d, w = h.features(np.asarray([index]), h.c.horizon_steps)
+        self.check_operational_origin(index)
+        if observed_demand is not None and len(observed_demand) != index:
+            raise ValueError("La historia observada debe terminar justo antes del origen")
+        x, d, w = h.features(
+            np.asarray([index]), h.c.horizon_steps, observed_demand=observed_demand
+        )
         pred = predictions(self.ridge, model, x, d, w)[0]
         time = h.times[index].to_pydatetime()
         rows = tuple(
@@ -264,4 +280,6 @@ def train(c: WaterScenario, data: pd.DataFrame) -> Forecaster:
         reserve_m3=reserves,
         quantile_method="higher",
     )
-    return Forecaster(history, ridge, seasonal, selected, reserves, metrics)
+    available_at = pd.Timestamp(blocks["calibration"]["last_target_exclusive"])
+    metrics["operational_available_at"] = available_at.isoformat()
+    return Forecaster(history, ridge, seasonal, selected, reserves, metrics, available_at)

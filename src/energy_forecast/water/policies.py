@@ -38,14 +38,6 @@ def supervise(
         issues = list(flow.events)
         if any(on and not ok for on, ok in zip(action, row.available, strict=True)):
             issues.append("unavailable")
-        # An already tripped pump must stop even with a residual run obligation.
-        for i, ok in enumerate(row.available):
-            if not ok and action[i] == 0 and s.on[i]:
-                issues = [
-                    x
-                    for x in issues
-                    if x not in (f"trip:{c.pumps[i].id}", f"minimum_duration:{c.pumps[i].id}")
-                ]
         if flow.unmet_m3 or flow.overflow_m3:
             issues.append("physical_volume")
         if not issues and action == proposal:

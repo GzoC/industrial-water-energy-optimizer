@@ -2,6 +2,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import zipfile
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as api:
     br = api.chromium.launch(channel="msedge")
     page = br.new_page(accept_downloads=True)
-    page.goto("http://127.0.0.1:8522")
+    page.goto(os.environ.get("WATER_BROWSER_URL", "http://127.0.0.1:8522"))
     page.get_by_text("Agua y energía · Simulación", exact=True).first.click()
     page.get_by_text("Calcular sensibilidad al error de demanda", exact=True).click()
     page.get_by_role("button", name="Ejecutar simulación").click()
@@ -38,6 +39,8 @@ with sync_playwright() as api:
         metrics = json.loads(z.read("metrics.json"))
         assert [r["factor"] for r in metrics["retrospective_sensitivity"]] == [0, 0.5, 1, 1.5, 2]
         assert len(rows) == metrics["executed_intervals"]
+        assert metrics["sensitivity_summary"]["tested"] == 5
+        assert metrics["run_id"] in z.read("RESULTS.md").decode()
         first = next(
             r
             for r in rows
@@ -51,7 +54,10 @@ with sync_playwright() as api:
         assert f"Estanque {float(first['final_m3']):.1f} /" in displayed
         for pump, on in enumerate(json.loads(first["effective"]), start=1):
             assert f"P{pump} {'encendida' if on else 'detenida'}" in displayed
-        p = Path("docs/water/evidence/r02/browser/checks.json")
+        p = (
+            Path(os.environ.get("WATER_BROWSER_EVIDENCE", "docs/water/evidence/r03/browser"))
+            / "checks.json"
+        )
         result = json.loads(p.read_bytes())
         result.update(
             sensitivity_factors=[0, 0.5, 1, 1.5, 2],
@@ -64,6 +70,8 @@ with sync_playwright() as api:
                 "effective",
                 "final_m3",
             ],
+            run_id=metrics["run_id"],
+            sensitivity_summary=metrics["sensitivity_summary"],
             zip_crc_checked=True,
             zip_sha256_checked=True,
             dispatch_matches_zip=True,

@@ -138,6 +138,8 @@ def operate(
     h = forecaster.history
     if steps < 1 or start + steps > len(h.times):
         raise ValueError("Episodio fuera de los datos disponibles")
+    forecaster.check_operational_origin(start)
+    episode_demand = h.demand[: start + steps].copy()
     s = ObservedState.initial(c, h.times[start].to_pydatetime())
     ep = EpisodeResult(policy, s, s)
     supervisor = Supervisor()
@@ -166,7 +168,7 @@ def operate(
         fault = supervisor.observe(c, s, reading)
         observed = replace(s, volume_m3=reading.volume_m3, quality=reading.quality)
         forecast = (
-            forecaster.predict(idx, model)
+            forecaster.predict(idx, model, observed_demand=episode_demand[:idx])
             if fault is None
             else ForecastBundle(s.time, s.time, (profile(c, s.time),), "local-announced-profile")
         )
@@ -290,6 +292,9 @@ def operate(
             if forecast.model != "local-announced-profile"
             else "rejected",
             physical_volume_m3=s.volume_m3,
+            announced_available=local_reading.available
+            if mode == "degraded"
+            else reading.available,
             local_volume_m3=local_reading.volume_m3 if mode == "degraded" else None,
             decision_source="local_level" if mode == "degraded" else policy,
             observed_base_kw=reading.base_kw if math.isfinite(reading.base_kw) else None,
@@ -311,5 +316,6 @@ def operate(
             recommendation=asdict(rec) if rec else None,
             plan_id=plan_id,
         )
+        episode_demand[idx] = actual.demand_m3h
     ep.attribute_fixed()
     return ep
